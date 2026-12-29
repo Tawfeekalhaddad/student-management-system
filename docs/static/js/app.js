@@ -303,6 +303,7 @@
             if (nameEl) nameEl.value = data.name || '';
             if (descEl) descEl.value = data.description || '';
             const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
+            setVal('edit_group_prefix', data.code_prefix || '');
             setVal('edit_group_branch', data.branch_id || 1);
             setVal('edit_group_teacher', data.teacher_id || '');
             setVal('edit_group_room', data.room_id || '');

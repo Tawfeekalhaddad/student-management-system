@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h5>المالية والتحصيل والمصروفات</h5>
+        <small>إدارة الفواتير، الأقساط، الإيصالات، وإلغاء الإيصالات بكود التجاوز ({{ override_hint }})</small>
+    </div>
+    <div class="d-flex gap-2">
+        <form method="GET" action="/finance">
+            <select name="branch_id" class="form-select form-select-sm" data-auto-submit="true">
+                <option value="">كل الفروع</option>
+                {% for b in branches %}<option value="{{ b.id }}" {{ 'selected' if branch_filter == (b.id|string) else '' }}>{{ b.name }}</option>{% endfor %}
+            </select>
+        </form>
+        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addInvoiceModal"><i class="fas fa-file-invoice me-1"></i> فاتورة جديدة</button>
+        <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#addExpenseModal"><i class="fas fa-minus-circle me-1"></i> مصروف جديد</button>
+    </div>
+</div>
+
+<div class="row g-3 mb-4 anim-stagger">
+    <div class="col-6 col-lg-3"><div class="card stat-card"><div class="card-body d-flex align-items-center gap-3 p-3">
+        <div class="stat-icon" style="background:var(--success-soft);color:var(--success)"><i class="fas fa-arrow-trend-up"></i></div>
+        <div><div class="stat-value" style="font-size:1.2rem">{{ summary.collected|money }}</div><div class="stat-label">إجمالي المحصّل</div></div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card stat-card"><div class="card-body d-flex align-items-center gap-3 p-3">
+        <div class="stat-icon" style="background:var(--warning-soft);color:var(--accent-dark)"><i class="fas fa-clock"></i></div>
+        <div><div class="stat-value" style="font-size:1.2rem">{{ summary.arrears|money }}</div><div class="stat-label">المتأخرات</div></div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card stat-card"><div class="card-body d-flex align-items-center gap-3 p-3">
+        <div class="stat-icon" style="background:var(--danger-soft);color:var(--danger)"><i class="fas fa-arrow-trend-down"></i></div>
+        <div><div class="stat-value" style="font-size:1.2rem">{{ summary.expenses|money }}</div><div class="stat-label">المصروفات</div></div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card stat-card"><div class="card-body d-flex align-items-center gap-3 p-3">
+        <div class="stat-icon" style="background:var(--info-soft);color:var(--navy-700)"><i class="fas fa-scale-balanced"></i></div>
+        <div><div class="stat-value" style="font-size:1.2rem">{{ summary.net|money }}</div><div class="stat-label">الصافي</div></div>
+    </div></div></div>
+</div>
+
+<ul class="nav nav-pills gap-2 mb-3 no-print">
+    <li class="nav-item"><a class="nav-link {{ 'active' if tab == 'invoices' else 'bg-white border' }}" href="/finance?tab=invoices{{ '&branch_id=' + branch_filter if branch_filter else '' }}">الفواتير ({{ invoices|length }})</a></li>
+    <li class="nav-item"><a class="nav-link {{ 'active' if tab == 'payments' else 'bg-white border' }}" href="/finance?tab=payments{{ '&branch_id=' + branch_filter if branch_filter else '' }}">الإيصالات ({{ payments|length }})</a></li>
+    <li class="nav-item"><a class="nav-link {{ 'active' if tab == 'expenses' else 'bg-white border' }}" href="/finance?tab=expenses{{ '&branch_id=' + branch_filter if branch_filter else '' }}">المصروفات ({{ expenses|length }})</a></li>
+</ul>
+
+{% if tab == 'invoices' %}
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table dt-table">
+                <thead><tr><th>رقم الفاتورة</th><th>الطالب</th><th>الفرع</th><th>الفترة</th><th>الصافي</th><th>المدفوع</th><th>المتبقي</th><th>الحالة</th><th>تحصيل</th></tr></thead>
+                <tbody>
+                {% for inv in invoices %}
+                    <tr>
+                        <td><code>{{ inv.invoice_number }}</code></td>
+                        <td class="fw-bold">{{ inv.student_name }}</td>
+                        <td class="small text-muted">{{ inv.branch_name }}</td>
+                        <td>{{ inv.billing_period }}</td>
+                        <td>{{ inv.net_amount|money }}</td>
+                        <td class="text-success fw-bold">{{ inv.paid_amount|money }}</td>
+                        <td class="text-danger fw-bold">{{ inv.remaining|money }}</td>
+                        <td><span class="badge {{ 'badge-soft-success' if inv.status == 'paid' else ('badge-soft-warning' if inv.status == 'partial' else 'badge-soft-danger') }}">{{ 'مسددة' if inv.status == 'paid' else ('جزئية' if inv.status == 'partial' else 'غير مسددة') }}</span></td>
+                        <td>
+                            {% if inv.remaining > 0 %}
+                            <button type="button" class="btn btn-sm btn-primary" data-pay-invoice='{{ {"id": inv.id, "invoice_number": inv.invoice_number, "student_name": inv.student_name, "remaining": inv.remaining}|tojson_ar }}'><i class="fas fa-money-bill-wave me-1"></i> سداد</button>
+                            {% else %}<span class="text-success small"><i class="fas fa-check"></i></span>{% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% elif tab == 'payments' %}
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table dt-table">
+                <thead><tr><th>الإيصال</th><th>الفاتورة</th><th>الطالب</th><th>المبلغ</th><th>الطريقة</th><th>التاريخ</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+                <tbody>
+                {% for p in payments %}
+                    <tr class="{{ 'opacity-50' if p.is_void else '' }}">
+                        <td><code>{{ p.receipt_number }}</code></td>
+                        <td><code>{{ p.invoice_number }}</code></td>
+                        <td class="fw-bold">{{ p.student_name }}</td>
+                        <td class="text-success fw-bold">{{ p.amount|money }}</td>
+                        <td>{{ 'نقدي' if p.method == 'cash' else ('فودافون كاش' if p.method == 'vodafone_cash' else 'إنستاباي') }}</td>
+                        <td>{{ p.paid_at }}</td>
+                        <td>{% if p.is_void %}<span class="badge badge-soft-danger">ملغي ({{ p.void_reason }})</span>{% else %}<span class="badge badge-soft-success">ساري</span>{% endif %}</td>
+                        <td>
+                            {% if not p.is_void %}
+                            <button type="button" class="btn btn-sm btn-outline-danger" data-void-payment='{{ {"id": p.id, "receipt": p.receipt_number}|tojson_ar }}'><i class="fas fa-ban me-1"></i> إلغاء</button>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table dt-table">
+                <thead><tr><th>التاريخ</th><th>الفرع</th><th>التصنيف</th><th>البيان</th><th>المبلغ</th><th>إجراءات</th></tr></thead>
+                <tbody>
+                {% for e in expenses %}
+                    <tr>
+                        <td>{{ e.expense_date }}</td>
+                        <td>{{ e.branch_name }}</td>
+                        <td><span class="badge badge-soft-primary">{{ e.category }}</span></td>
+                        <td class="fw-bold">{{ e.title }}</td>
+                        <td class="text-danger fw-bold">{{ e.amount|money }}</td>
+                        <td>
+                            <form method="POST" action="/finance/expense/delete" data-confirm="هل تريد حذف المصروف {{ e.title }}؟">
+                                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                                <input type="hidden" name="id" value="{{ e.id }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- سداد فاتورة -->
+<div class="modal fade" id="payInvoiceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">تسجيل دفعة / قسط للفاتورة</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form method="POST" action="/finance/invoice/pay">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <input type="hidden" name="invoice_id" id="pay_invoice_id">
+                <div class="modal-body">
+                    <div class="mb-2 small">الفاتورة: <code id="pay_inv_num"></code> — الطالب: <strong id="pay_student_name"></strong></div>
+                    <div class="mb-3"><label class="form-label">المبلغ المدفوع (ج.م) *</label><input type="number" step="0.01" name="amount" id="pay_amount" class="form-control" required></div>
+                    <div><label class="form-label">طريقة الدفع</label><select name="method" class="form-select"><option value="cash">نقدي</option><option value="vodafone_cash">فودافون كاش</option><option value="instapay">إنستاباي</option></select></div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button><button type="submit" class="btn btn-primary">تأكيد التحصيل</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- إلغاء إيصال بكود التجاوز -->
+<div class="modal fade" id="voidPaymentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold text-danger">إلغاء إيصال دفع</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form method="POST" action="/finance/payment/void">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <input type="hidden" name="payment_id" id="void_payment_id">
+                <div class="modal-body">
+                    <div class="mb-3 small">رقم الإيصال: <strong id="void_receipt_no"></strong></div>
+                    <div class="mb-3"><label class="form-label">كود التجاوز *</label><input type="password" name="override_code" class="form-control" placeholder="{{ override_hint }}" required></div>
+                    <div><label class="form-label">سبب الإلغاء *</label><input type="text" name="reason" class="form-control" required placeholder="إدخال مبلغ بالخطأ"></div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">تراجع</button><button type="submit" class="btn btn-danger">تأكيد الإلغاء</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- فاتورة جديدة -->
+<div class="modal fade" id="addInvoiceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">إصدار فاتورة جديدة</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form method="POST" action="/finance/invoice/create">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <div class="modal-body">
+                    <div class="mb-3"><label class="form-label">الطالب *</label><select name="student_id" class="form-select">{% for s in students %}<option value="{{ s.id }}">{{ s.serial_number }} — {{ s.name }}</option>{% endfor %}</select></div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6"><label class="form-label">الفترة</label><input type="text" name="billing_period" class="form-control" value="يناير 2027"></div>
+                        <div class="col-6"><label class="form-label">تاريخ الاستحقاق</label><input type="date" name="due_date" class="form-control" value="{{ today_iso }}"></div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6"><label class="form-label">المبلغ الإجمالي *</label><input type="number" step="0.01" name="gross_amount" class="form-control" value="350" required></div>
+                        <div class="col-6"><label class="form-label">الخصم</label><input type="number" step="0.01" name="discount_amount" class="form-control" value="0"></div>
+                    </div>
+                    <div><label class="form-label">ملاحظات</label><input type="text" name="notes" class="form-control"></div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button><button type="submit" class="btn btn-primary">إصدار</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- مصروف جديد -->
+<div class="modal fade" id="addExpenseModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">تسجيل مصروف جديد</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form method="POST" action="/finance/expense/create">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <div class="modal-body">
+                    <div class="row g-2 mb-3">
+                        <div class="col-6"><label class="form-label">الفرع</label><select name="branch_id" class="form-select">{% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></div>
+                        <div class="col-6"><label class="form-label">التصنيف</label><select name="category" class="form-select"><option>إيجار ومرافق</option><option>أدوات ومطبوعات</option><option>رواتب</option><option>صيانة</option><option>أخرى</option></select></div>
+                    </div>
+                    <div class="mb-3"><label class="form-label">البيان *</label><input type="text" name="title" class="form-control" required></div>
+                    <div class="row g-2">
+                        <div class="col-6"><label class="form-label">المبلغ *</label><input type="number" step="0.01" name="amount" class="form-control" required></div>
+                        <div class="col-6"><label class="form-label">التاريخ</label><input type="date" name="expense_date" class="form-control" value="{{ today_iso }}"></div>
+                    </div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button><button type="submit" class="btn btn-danger">تسجيل المصروف</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

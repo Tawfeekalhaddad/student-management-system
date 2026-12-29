@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h5>إدارة الطلاب</h5>
+        <small>{{ students|length }} طالب مسجل</small>
+    </div>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addStudentModal">
+        <i class="fas fa-user-plus me-1"></i> تسجيل طالب جديد
+    </button>
+</div>
+
+<div class="card mb-3 no-print">
+    <div class="card-body py-3">
+        <form method="GET" action="/students" class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label">الفرع</label>
+                <select name="branch_id" class="form-select" data-auto-submit="true">
+                    <option value="">كل الفروع</option>
+                    {% for b in branches %}<option value="{{ b.id }}" {{ 'selected' if branch_filter == (b.id|string) else '' }}>{{ b.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">المجموعة</label>
+                <select name="group_id" class="form-select" data-auto-submit="true">
+                    <option value="">كل المجموعات</option>
+                    {% for g in groups %}<option value="{{ g.id }}" {{ 'selected' if group_filter == (g.id|string) else '' }}>{{ g.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4 text-end">
+                <a href="/students" class="btn btn-light">إعادة تعيين</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table dt-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>الكود</th>
+                        <th>الطالب</th>
+                        <th>المجموعة</th>
+                        <th>الهاتف</th>
+                        <th>ولي الأمر</th>
+                        <th>المتأخرات</th>
+                        <th>الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for s in students %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td><span class="badge badge-soft-navy">{{ s.serial_number }}</span></td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                {% if s.photo_url %}
+                                <img src="{{ s.photo_url }}" class="avatar-sm" alt="">
+                                {% else %}
+                                <span class="avatar-placeholder">{{ s.name[0] }}</span>
+                                {% endif %}
+                                <div>
+                                    <div class="fw-bold">{{ s.name }}</div>
+                                    <small class="text-muted">{{ s.branch_name or '' }}</small>
+                                </div>
+                            </div>
+                        </td>
+                        <td><span class="badge badge-soft-primary">{{ s.group_name or 'بدون مجموعة' }}</span></td>
+                        <td>{{ s.phone or '-' }}</td>
+                        <td>{{ s.parent_phone or '-' }}</td>
+                        <td>
+                            {% if s.outstanding > 0 %}
+                            <span class="badge badge-soft-danger">{{ s.outstanding|money }}</span>
+                            {% else %}
+                            <span class="badge badge-soft-success">خالص</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <button type="button" class="btn btn-sm btn-outline-primary" title="ملف الطالب" data-view-student-url="/students/{{ s.id }}/profile"><i class="fas fa-eye"></i></button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" title="باركود" data-barcode-code="{{ s.serial_number }}" data-barcode-label="{{ s.name }}" data-barcode-sub="{{ s.group_name or '' }}"><i class="fas fa-barcode"></i></button>
+                                <button type="button" class="btn btn-sm btn-outline-warning" title="تعديل" data-edit-student='{{ s|tojson_ar }}'><i class="fas fa-pen"></i></button>
+                                <form method="POST" action="/students/delete" data-confirm="هل تريد حذف الطالب {{ s.name }}؟">
+                                    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                                    <input type="hidden" name="id" value="{{ s.id }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- مودال ملف الطالب السريع -->
+<div class="modal fade" id="studentProfileModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">الملف الشامل للطالب</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body" id="studentProfileBody"></div>
+        </div>
+    </div>
+</div>
+
+<!-- إضافة طالب -->
+<div class="modal fade" id="addStudentModal" tabindex="-1" aria-hidden="true" data-auto-modal="add">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">تسجيل طالب جديد</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form method="POST" action="/students/create" enctype="multipart/form-data">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <div class="modal-body">
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6"><label class="form-label">اسم الطالب *</label><input type="text" name="name" class="form-control" required></div>
+                        <div class="col-md-3"><label class="form-label">هاتف الطالب</label><input type="text" name="phone" class="form-control"></div>
+                        <div class="col-md-3"><label class="form-label">هاتف ولي الأمر</label><input type="text" name="parent_phone" class="form-control"></div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-4"><label class="form-label">الفرع</label><select name="branch_id" class="form-select">{% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></div>
+                        <div class="col-md-4"><label class="form-label">المجموعة</label><select name="group_id" class="form-select"><option value="">-- اختر --</option>{% for g in groups %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}</select></div>
+                        <div class="col-md-4"><label class="form-label">نظام المحاسبة</label><select name="billing_type" class="form-select"><option value="monthly">شهري</option><option value="session">بالحصة</option></select></div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-md-3"><label class="form-label">رسوم خاصة</label><input type="number" step="0.01" name="custom_fee" class="form-control" placeholder="تلقائي"></div>
+                        <div class="col-md-3"><label class="form-label">نوع الخصم</label><select name="discount_type" class="form-select"><option value="none">بدون خصم</option><option value="percent">نسبة %</option><option value="fixed">مبلغ ثابت</option></select></div>
+                        <div class="col-md-3"><label class="form-label">قيمة الخصم</label><input type="number" step="0.01" name="discount_value" class="form-control" value="0"></div>
+                        <div class="col-md-3"><label class="form-label">صورة الطالب</label><input type="file" name="photo" accept="image/*" class="form-control"></div>
+                    </div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button><button type="submit" class="btn btn-primary">تسجيل</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- تعديل طالب -->
+<div class="modal fade" id="editStudentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">تعديل بيانات الطالب</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form method="POST" action="/students/update" enctype="multipart/form-data">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <input type="hidden" name="id" id="edit_sid">
+                <div class="modal-body">
+                    <div class="text-center mb-3"><img id="current_student_photo" class="student-photo-lg d-none" style="animation:none" alt=""></div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6"><label class="form-label">الاسم *</label><input type="text" name="name" id="edit_sname" class="form-control" required></div>
+                        <div class="col-md-3"><label class="form-label">الهاتف</label><input type="text" name="phone" id="edit_sphone" class="form-control"></div>
+                        <div class="col-md-3"><label class="form-label">ولي الأمر</label><input type="text" name="parent_phone" id="edit_sparent" class="form-control"></div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-4"><label class="form-label">الفرع</label><select name="branch_id" id="edit_sbranch" class="form-select">{% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></div>
+                        <div class="col-md-4"><label class="form-label">المجموعة</label><select name="group_id" id="edit_sgroup" class="form-select"><option value="">-- اختر --</option>{% for g in groups %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}</select></div>
+                        <div class="col-md-4"><label class="form-label">النظام</label><select name="billing_type" id="edit_sbtype" class="form-select"><option value="monthly">شهري</option><option value="session">بالحصة</option></select></div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-md-3"><label class="form-label">رسوم خاصة</label><input type="number" step="0.01" name="custom_fee" id="edit_sfee" class="form-control"></div>
+                        <div class="col-md-3"><label class="form-label">الخصم</label><select name="discount_type" id="edit_sdisctype" class="form-select"><option value="none">بدون</option><option value="percent">نسبة %</option><option value="fixed">ثابت</option></select></div>
+                        <div class="col-md-3"><label class="form-label">قيمة الخصم</label><input type="number" step="0.01" name="discount_value" id="edit_sdiscval" class="form-control"></div>
+                        <div class="col-md-3"><label class="form-label">تحديث الصورة</label><input type="file" name="photo" accept="image/*" class="form-control"></div>
+                    </div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button><button type="submit" class="btn btn-accent">حفظ</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

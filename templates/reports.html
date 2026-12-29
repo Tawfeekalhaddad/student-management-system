@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h5>التقارير والإحصائيات الشاملة</h5>
+        <small>تصدير Excel مباشر وطباعة فورية لكل التقارير</small>
+    </div>
+    <button type="button" class="btn btn-outline-secondary" data-action="print-page"><i class="fas fa-print me-1"></i> طباعة التقرير</button>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header"><i class="fas fa-exclamation-circle me-2 text-danger"></i>تقرير الطلاب المتأخرين في السداد</div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table dt-table">
+                <thead><tr><th>الكود</th><th>الطالب</th><th>الهاتف</th><th>ولي الأمر</th><th>المجموعة</th><th>الفرع</th><th>المتأخرات</th></tr></thead>
+                <tbody>
+                {% for a in arrears_rows %}
+                    <tr>
+                        <td><code>{{ a.serial_number }}</code></td>
+                        <td class="fw-bold">{{ a.name }}</td>
+                        <td>{{ a.phone }}</td>
+                        <td>{{ a.parent_phone }}</td>
+                        <td>{{ a.group_name }}</td>
+                        <td>{{ a.branch_name }}</td>
+                        <td class="text-danger fw-bold">{{ a.remaining|money }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header"><i class="fas fa-chart-bar me-2" style="color:var(--accent)"></i>تقرير نتائج ونسب نجاح الامتحانات</div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table dt-table">
+                <thead><tr><th>الامتحان</th><th>التاريخ</th><th>المرصود</th><th>الناجحون</th><th>المتوسط</th><th>نسبة النجاح</th></tr></thead>
+                <tbody>
+                {% for e in exam_stats %}
+                    {% set rate = ((e.passed / e.total_graded) * 100) if e.total_graded else 0 %}
+                    <tr>
+                        <td class="fw-bold">{{ e.name }}</td>
+                        <td>{{ e.exam_date }}</td>
+                        <td>{{ e.total_graded }}</td>
+                        <td class="text-success fw-bold">{{ e.passed or 0 }}</td>
+                        <td>{{ e.avg_grade or 0 }} / {{ e.max_grade }}</td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="progress flex-fill" style="height:8px;min-width:70px">
+                                    <div class="progress-bar bg-success" style="width:{{ '%.0f'|format(rate) }}%"></div>
+                                </div>
+                                <span class="small fw-bold">{{ '%.0f%%'|format(rate) }}</span>
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

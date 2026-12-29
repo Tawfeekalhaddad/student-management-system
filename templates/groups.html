@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h5>إدارة المجموعات الدراسية</h5>
+        <small>{{ groups|length }} مجموعة مسجلة</small>
+    </div>
+    <div class="d-flex gap-2">
+        <form method="GET" action="/groups">
+            <select name="branch_id" class="form-select form-select-sm" data-auto-submit="true">
+                <option value="">كل الفروع</option>
+                {% for b in branches %}
+                <option value="{{ b.id }}" {{ 'selected' if branch_filter == (b.id|string) else '' }}>{{ b.name }}</option>
+                {% endfor %}
+            </select>
+        </form>
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addGroupModal">
+            <i class="fas fa-plus me-1"></i> مجموعة جديدة
+        </button>
+    </div>
+</div>
+
+<div class="row g-3 anim-stagger">
+    {% for g in groups %}
+    <div class="col-md-6 col-lg-4">
+        <div class="card group-card h-100">
+            <div class="card-body d-flex flex-column">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <div class="flex-1-min0">
+                        <h6 class="fw-bold mb-1 text-truncate">{{ g.name }}</h6>
+                        <small class="text-muted d-block text-truncate">{{ g.description or 'بدون وصف' }}</small>
+                    </div>
+                    <span class="badge badge-soft-primary flex-shrink-0">{{ g.students_count }} طالب</span>
+                </div>
+                <div class="small text-muted mb-3">
+                    <div><i class="fas fa-building me-1"></i> {{ g.branch_name or '-' }}</div>
+                    <div><i class="fas fa-chalkboard-user me-1"></i> {{ g.teacher_name or 'غير محدد' }}</div>
+                    <div><i class="fas fa-door-open me-1"></i> {{ g.room_name or 'غير محددة' }}</div>
+                    <div><i class="fas fa-tag me-1"></i> {{ g.default_fee|money }} ({{ 'شهري' if g.billing_type == 'monthly' else 'بالحصة' }})</div>
+                </div>
+                <div class="d-flex gap-2 mt-auto">
+                    <a href="/attendance?group_id={{ g.id }}" class="btn btn-sm btn-outline-primary flex-fill"><i class="fas fa-clipboard-check me-1"></i> الحضور</a>
+                    <button type="button" class="btn btn-sm btn-outline-warning flex-fill" data-edit-group='{{ g|tojson_ar }}'><i class="fas fa-pen me-1"></i> تعديل</button>
+                    <form method="POST" action="/groups/delete" data-confirm="هل تريد حذف هذه المجموعة؟">
+                        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                        <input type="hidden" name="id" value="{{ g.id }}">
+                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="modal fade" id="addGroupModal" tabindex="-1" aria-hidden="true" data-auto-modal="add">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">إضافة مجموعة جديدة</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form method="POST" action="/groups/create">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <div class="modal-body">
+                    <div class="mb-3"><label class="form-label">اسم المجموعة *</label><input type="text" name="name" class="form-control" required></div>
+                    <div class="mb-3"><label class="form-label">الوصف / المواعيد</label><input type="text" name="description" class="form-control"></div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6"><label class="form-label">الفرع</label><select name="branch_id" class="form-select">{% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></div>
+                        <div class="col-6"><label class="form-label">المدرس</label><select name="teacher_id" class="form-select"><option value="">-- اختر --</option>{% for t in teachers %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}</select></div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-4"><label class="form-label">القاعة</label><select name="room_id" class="form-select"><option value="">--</option>{% for r in rooms %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}</select></div>
+                        <div class="col-4"><label class="form-label">نوع الاشتراك</label><select name="billing_type" class="form-select"><option value="monthly">شهري</option><option value="session">بالحصة</option></select></div>
+                        <div class="col-4"><label class="form-label">الرسوم (ج.م)</label><input type="number" step="0.01" name="default_fee" class="form-control" value="300"></div>
+                    </div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button><button type="submit" class="btn btn-primary">إضافة</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editGroupModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">تعديل المجموعة</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form method="POST" action="/groups/update">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <input type="hidden" name="id" id="edit_group_id">
+                <div class="modal-body">
+                    <div class="mb-3"><label class="form-label">اسم المجموعة *</label><input type="text" name="name" id="edit_group_name" class="form-control" required></div>
+                    <div class="mb-3"><label class="form-label">الوصف</label><input type="text" name="description" id="edit_group_desc" class="form-control"></div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6"><label class="form-label">الفرع</label><select name="branch_id" id="edit_group_branch" class="form-select">{% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></div>
+                        <div class="col-6"><label class="form-label">المدرس</label><select name="teacher_id" id="edit_group_teacher" class="form-select"><option value="">-- اختر --</option>{% for t in teachers %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}</select></div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-4"><label class="form-label">القاعة</label><select name="room_id" id="edit_group_room" class="form-select"><option value="">--</option>{% for r in rooms %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}</select></div>
+                        <div class="col-4"><label class="form-label">النوع</label><select name="billing_type" id="edit_group_btype" class="form-select"><option value="monthly">شهري</option><option value="session">بالحصة</option></select></div>
+                        <div class="col-4"><label class="form-label">الرسوم</label><input type="number" step="0.01" name="default_fee" id="edit_group_fee" class="form-control"></div>
+                    </div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button><button type="submit" class="btn btn-accent">حفظ</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

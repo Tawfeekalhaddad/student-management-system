@@ -1,0 +1,493 @@
+import json
+import os
+import sqlite3
+from datetime import datetime
+from security import ALL_PERMISSIONS, hash_password
+
+DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "student_system.db")
+
+DAYS_AR = {
+    0: "السبت",
+    1: "الأحد",
+    2: "الإثنين",
+    3: "الثلاثاء",
+    4: "الأربعاء",
+    5: "الخميس",
+    6: "الجمعة",
+}
+
+
+def get_db() -> sqlite3.Connection:
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    con = sqlite3.connect(DB_PATH)
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA foreign_keys = ON")
+    return con
+
+
+def init_db():
+    con = get_db()
+    cur = con.cursor()
+    cur.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS branches (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            address TEXT DEFAULT '',
+            phone TEXT DEFAULT '',
+            manager_name TEXT DEFAULT '',
+            is_active INTEGER DEFAULT 1,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS teachers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            subject TEXT DEFAULT '',
+            phone TEXT DEFAULT '',
+            email TEXT DEFAULT '',
+            branch_id INTEGER DEFAULT 1 REFERENCES branches(id) ON DELETE SET NULL,
+            payout_type TEXT DEFAULT 'percentage',
+            payout_rate REAL DEFAULT 50,
+            notes TEXT DEFAULT '',
+            is_active INTEGER DEFAULT 1,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS rooms (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            branch_id INTEGER DEFAULT 1 REFERENCES branches(id) ON DELETE CASCADE,
+            name TEXT NOT NULL,
+            capacity INTEGER DEFAULT 30,
+            equipment TEXT DEFAULT '',
+            status TEXT DEFAULT 'available',
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS groups (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            description TEXT DEFAULT '',
+            branch_id INTEGER DEFAULT 1 REFERENCES branches(id) ON DELETE CASCADE,
+            teacher_id INTEGER REFERENCES teachers(id) ON DELETE SET NULL,
+            room_id INTEGER REFERENCES rooms(id) ON DELETE SET NULL,
+            billing_type TEXT DEFAULT 'monthly',
+            default_fee REAL DEFAULT 0,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS students (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            serial_number TEXT UNIQUE NOT NULL,
+            name TEXT NOT NULL,
+            phone TEXT DEFAULT '',
+            parent_phone TEXT DEFAULT '',
+            group_id INTEGER REFERENCES groups(id) ON DELETE SET NULL,
+            branch_id INTEGER DEFAULT 1 REFERENCES branches(id) ON DELETE SET NULL,
+            billing_type TEXT DEFAULT 'monthly',
+            custom_fee REAL,
+            discount_type TEXT DEFAULT 'none',
+            discount_value REAL DEFAULT 0,
+            photo_url TEXT DEFAULT '',
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS schedules (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            branch_id INTEGER DEFAULT 1 REFERENCES branches(id) ON DELETE CASCADE,
+            group_id INTEGER REFERENCES groups(id) ON DELETE CASCADE,
+            teacher_id INTEGER REFERENCES teachers(id) ON DELETE SET NULL,
+            room_id INTEGER REFERENCES rooms(id) ON DELETE SET NULL,
+            day_of_week INTEGER DEFAULT 0,
+            start_time TEXT NOT NULL,
+            end_time TEXT NOT NULL,
+            notes TEXT DEFAULT ''
+        );
+
+        CREATE TABLE IF NOT EXISTS lectures (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+            title TEXT NOT NULL,
+            lecture_date TEXT NOT NULL,
+            notes TEXT DEFAULT '',
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS attendance (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            lecture_id INTEGER NOT NULL REFERENCES lectures(id) ON DELETE CASCADE,
+            student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+            status TEXT NOT NULL DEFAULT 'present',
+            notes TEXT DEFAULT '',
+            override_used INTEGER DEFAULT 0,
+            recorded_by TEXT DEFAULT '',
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(lecture_id, student_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS exams (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            serial_number TEXT UNIQUE NOT NULL,
+            name TEXT NOT NULL,
+            max_grade REAL DEFAULT 100,
+            pass_grade REAL DEFAULT 50,
+            exam_date TEXT NOT NULL,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS exam_groups (
+            exam_id INTEGER NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
+            group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+            PRIMARY KEY (exam_id, group_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS grades (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            exam_id INTEGER NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
+            student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+            grade REAL,
+            status TEXT DEFAULT 'recorded',
+            override_reason TEXT DEFAULT '',
+            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(exam_id, student_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS invoices (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            invoice_number TEXT UNIQUE NOT NULL,
+            student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+            branch_id INTEGER DEFAULT 1 REFERENCES branches(id) ON DELETE CASCADE,
+            billing_period TEXT DEFAULT '',
+            gross_amount REAL NOT NULL DEFAULT 0,
+            discount_amount REAL NOT NULL DEFAULT 0,
+            net_amount REAL NOT NULL DEFAULT 0,
+            paid_amount REAL NOT NULL DEFAULT 0,
+            status TEXT DEFAULT 'unpaid',
+            due_date TEXT DEFAULT '',
+            notes TEXT DEFAULT '',
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS payments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            receipt_number TEXT UNIQUE NOT NULL,
+            invoice_id INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+            student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+            branch_id INTEGER DEFAULT 1 REFERENCES branches(id) ON DELETE CASCADE,
+            amount REAL NOT NULL,
+            method TEXT DEFAULT 'cash',
+            paid_at TEXT NOT NULL,
+            is_void INTEGER DEFAULT 0,
+            void_reason TEXT DEFAULT '',
+            recorded_by TEXT DEFAULT ''
+        );
+
+        CREATE TABLE IF NOT EXISTS expenses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            branch_id INTEGER DEFAULT 1 REFERENCES branches(id) ON DELETE CASCADE,
+            category TEXT DEFAULT 'تشغيل',
+            title TEXT NOT NULL,
+            amount REAL NOT NULL,
+            expense_date TEXT NOT NULL,
+            notes TEXT DEFAULT '',
+            recorded_by TEXT DEFAULT ''
+        );
+
+        CREATE TABLE IF NOT EXISTS teacher_payouts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            teacher_id INTEGER NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
+            branch_id INTEGER DEFAULT 1 REFERENCES branches(id) ON DELETE CASCADE,
+            period_label TEXT DEFAULT '',
+            base_amount REAL DEFAULT 0,
+            bonus REAL DEFAULT 0,
+            deduction REAL DEFAULT 0,
+            paid_amount REAL NOT NULL,
+            paid_at TEXT NOT NULL,
+            notes TEXT DEFAULT '',
+            recorded_by TEXT DEFAULT ''
+        );
+
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            full_name TEXT NOT NULL,
+            username TEXT UNIQUE NOT NULL,
+            email TEXT UNIQUE NOT NULL,
+            password_hash TEXT NOT NULL,
+            role TEXT DEFAULT 'custom',
+            branch_id INTEGER REFERENCES branches(id) ON DELETE SET NULL,
+            permissions_json TEXT DEFAULT '[]',
+            is_active INTEGER DEFAULT 1,
+            totp_secret TEXT DEFAULT '',
+            totp_enabled INTEGER DEFAULT 0,
+            recovery_codes_json TEXT DEFAULT '[]',
+            twofa_dismissed INTEGER DEFAULT 0,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS sessions (
+            token TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            csrf_token TEXT NOT NULL,
+            pending_2fa INTEGER DEFAULT 0,
+            expires_at INTEGER NOT NULL,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS security_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER,
+            username TEXT DEFAULT '',
+            event_type TEXT NOT NULL,
+            details TEXT DEFAULT '',
+            ip_address TEXT DEFAULT '127.0.0.1',
+            severity TEXT DEFAULT 'info',
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        """
+    )
+
+    if cur.execute("SELECT COUNT(*) FROM branches").fetchone()[0] == 0:
+        seed_demo_data(con)
+
+    con.commit()
+    con.close()
+
+
+def seed_demo_data(con: sqlite3.Connection):
+    cur = con.cursor()
+    # 1. الفروع (مطابقة 100% لصفحة الموقع الأصلية)
+    cur.executemany(
+        "INSERT INTO branches (id, name, address, phone, manager_name, is_active) VALUES (?, ?, ?, ?, ?, ?)",
+        [
+            (1, "الفرع الرئيسي - مدينة نصر", "شارع مصطفى النحاس، بجوار المنهل", "01001112233", "أ. طارق المنصور", 1),
+            (2, "فرع المهندسين", "شارع جامعة الدول العربية، برج النخبة", "01102223344", "أ. سلمى عبد الرحمن", 1),
+        ],
+    )
+
+    # 2. المدرسون
+    cur.executemany(
+        "INSERT INTO teachers (id, name, subject, phone, email, branch_id, payout_type, payout_rate, notes, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [
+            (1, "أ. أحمد الشافعي", "الرياضيات", "01012345678", "ahmed@center.edu", 1, "percentage", 65.0, "ثانوية عامة - علمي رياضة", 1),
+            (2, "أ. منى السعيد", "الفيزياء", "01098765432", "mona@center.edu", 1, "percentage", 60.0, "الصف الثالث الثانوي", 1),
+            (3, "أ. كريم حسام", "الكيمياء", "01123456789", "karim@center.edu", 2, "percentage", 60.0, "فرع المهندسين", 1),
+            (4, "أ. نورهان عادل", "اللغة الإنجليزية", "01234567890", "nourhan@center.edu", 2, "fixed", 1500.0, "راتب شهري ثابت", 1),
+        ],
+    )
+
+    # 3. القاعات (2 لكل فرع)
+    cur.executemany(
+        "INSERT INTO rooms (id, branch_id, name, capacity, equipment, status) VALUES (?, ?, ?, ?, ?, ?)",
+        [
+            (1, 1, "قاعة 101 - الخوارزمي", 35, "سبورة ذكية، بروجيكتور، تكييف", "available"),
+            (2, 1, "قاعة 102 - ابن الهيثم", 30, "شاشة تفاعلية، صوتيات", "available"),
+            (3, 2, "قاعة A1 - النخبة", 28, "بروجيكتور HD، سبورة بيضاء", "available"),
+            (4, 2, "قاعة A2 - الإبداع", 25, "شاشة 75 بوصة، تكييف مركزي", "available"),
+        ],
+    )
+
+    # 4. المجموعات (2 لكل فرع)
+    cur.executemany(
+        "INSERT INTO groups (id, name, description, branch_id, teacher_id, room_id, billing_type, default_fee) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        [
+            (1, "ثالثة ثانوي - رياضيات (أ)", "مجموعة السبت والثلاثاء المسائية", 1, 1, 1, "monthly", 350.0),
+            (2, "ثالثة ثانوي - فيزياء (ب)", "مجموعة الأحد والأربعاء", 1, 2, 2, "monthly", 350.0),
+            (3, "ثالثة ثانوي - كيمياء (المهندسين)", "مجموعة الإثنين والخميس", 2, 3, 3, "monthly", 320.0),
+            (4, "ثانية ثانوي - إنجليزي (المهندسين)", "مجموعة السبت والأربعاء", 2, 4, 4, "monthly", 250.0),
+        ],
+    )
+
+    # 5. الطلاب (7 في مدينة نصر + 5 في المهندسين = 12 طالب)
+    students = [
+        (1, "STU-1001", "يوسف محمد علي", "01020001101", "01010001101", 1, 1, "monthly", None, "none", 0),
+        (2, "STU-1002", "مريم خالد حسن", "01020001102", "01010001102", 1, 1, "monthly", None, "percent", 10),
+        (3, "STU-1003", "عمر طارق إبراهيم", "01020001103", "01010001103", 1, 1, "monthly", None, "none", 0),
+        (4, "STU-1004", "سارة أحمد محمود", "01020001104", "01010001104", 1, 1, "monthly", None, "fixed", 50),
+        (5, "STU-1005", "أحمد ياسر فؤاد", "01020001105", "01010001105", 2, 1, "monthly", None, "none", 0),
+        (6, "STU-1006", "نور الدين سامي", "01020001106", "01010001106", 2, 1, "monthly", None, "none", 0),
+        (7, "STU-1007", "حبيبة مصطفى كامل", "01020001107", "01010001107", 2, 1, "monthly", None, "none", 0),
+        (8, "STU-2001", "زياد أيمن شريف", "01120002201", "01110002201", 3, 2, "monthly", None, "none", 0),
+        (9, "STU-2002", "ملك وليد نبيل", "01120002202", "01110002202", 3, 2, "monthly", None, "percent", 15),
+        (10, "STU-2003", "كريم هاني عادل", "01120002203", "01110002203", 3, 2, "monthly", None, "none", 0),
+        (11, "STU-2004", "جنى عمرو مجدي", "01120002204", "01110002204", 4, 2, "monthly", None, "none", 0),
+        (12, "STU-2005", "آدم تامر سليمان", "01120002205", "01110002205", 4, 2, "monthly", None, "none", 0),
+    ]
+    cur.executemany(
+        """INSERT INTO students
+        (id, serial_number, name, phone, parent_phone, group_id, branch_id, billing_type, custom_fee, discount_type, discount_value)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        students,
+    )
+
+    # 6. الجدول الأسبوعي
+    cur.executemany(
+        "INSERT INTO schedules (branch_id, group_id, teacher_id, room_id, day_of_week, start_time, end_time, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        [
+            (1, 1, 1, 1, 0, "16:00", "18:00", "حصة شرح + حل تدريبات"),
+            (1, 1, 1, 1, 3, "16:00", "18:00", "مراجعة أسبوعية"),
+            (1, 2, 2, 2, 1, "17:00", "19:00", "معمل فيزياء وتطبيقات"),
+            (1, 2, 2, 2, 4, "17:00", "19:00", "حل امتحانات"),
+            (2, 3, 3, 3, 2, "15:30", "17:30", "كيمياء عضوية"),
+            (2, 3, 3, 3, 5, "15:30", "17:30", "مراجعة وتقييم"),
+            (2, 4, 4, 4, 0, "14:00", "16:00", "قواعد ومحادثة"),
+            (2, 4, 4, 4, 4, "14:00", "16:00", "اختبار قصير"),
+        ],
+    )
+
+    # 7. المحاضرات والحضور
+    cur.executemany(
+        "INSERT INTO lectures (id, group_id, title, lecture_date, notes) VALUES (?, ?, ?, ?, ?)",
+        [
+            (1, 1, "المحاضرة 1 - التفاضل والتكامل", "2026-12-22", "بداية الوحدة الثالثة"),
+            (2, 1, "المحاضرة 2 - تطبيقات المشتقات", "2026-12-26", "واجب صفحة 42"),
+            (3, 1, "المحاضرة 3 - مراجعة شاملة", "2026-12-29", "جلسة اليوم"),
+            (4, 2, "المحاضرة 1 - التيار الكهربي وقانون أوم", "2026-12-28", ""),
+            (5, 3, "المحاضرة 1 - الكيمياء العضوية", "2026-12-29", ""),
+        ],
+    )
+    cur.executemany(
+        "INSERT INTO attendance (lecture_id, student_id, status, notes, recorded_by) VALUES (?, ?, ?, ?, ?)",
+        [
+            (1, 1, "present", "", "demo"),
+            (1, 2, "present", "", "demo"),
+            (1, 3, "absent", "", "demo"),
+            (1, 4, "excused", "ظرف عائلي", "demo"),
+            (2, 1, "present", "", "demo"),
+            (2, 2, "present", "", "demo"),
+            (2, 3, "absent", "", "demo"),
+            (2, 4, "present", "", "demo"),
+            (3, 1, "present", "", "demo"),
+            (3, 2, "present", "", "demo"),
+            (3, 3, "absent", "", "demo"),
+            (4, 5, "present", "", "demo"),
+            (4, 6, "present", "", "demo"),
+            (4, 7, "absent", "", "demo"),
+            (5, 8, "present", "", "demo"),
+            (5, 9, "present", "", "demo"),
+            (5, 10, "present", "", "demo"),
+        ],
+    )
+
+    # 8. الامتحانات والدرجات
+    cur.executemany(
+        "INSERT INTO exams (id, serial_number, name, max_grade, pass_grade, exam_date) VALUES (?, ?, ?, ?, ?, ?)",
+        [
+            (1, "EXM-2026-01", "اختبار شهر ديسمبر - رياضيات", 100, 50, "2026-12-24"),
+            (2, "EXM-2026-02", "اختبار الوحدة الأولى - فيزياء", 50, 25, "2026-12-27"),
+            (3, "EXM-2026-03", "اختبار الكيمياء العضوية", 60, 30, "2026-12-28"),
+        ],
+    )
+    cur.executemany(
+        "INSERT INTO exam_groups (exam_id, group_id) VALUES (?, ?)",
+        [(1, 1), (2, 2), (3, 3)],
+    )
+    cur.executemany(
+        "INSERT INTO grades (exam_id, student_id, grade, status) VALUES (?, ?, ?, ?)",
+        [
+            (1, 1, 92, "recorded"),
+            (1, 2, 86, "recorded"),
+            (1, 3, 44, "recorded"),
+            (1, 4, 78, "recorded"),
+            (2, 5, 45, "recorded"),
+            (2, 6, 39, "recorded"),
+            (3, 8, 54, "recorded"),
+            (3, 9, 49, "recorded"),
+        ],
+    )
+
+    # 9. الفواتير والمدفوعات (تُطابق تماماً أرقام صفحة /branches الأصلية!)
+    # Branch 1: إيرادات = 1705.00 ، متأخرات = 740.00 (إجمالي الصافي = 2445.00)
+    # Branch 2: إيرادات = 870.00  ، متأخرات = 460.00 (إجمالي الصافي = 1330.00)
+    invoices = [
+        ("INV-2026-001", 1, 1, "ديسمبر 2026", 350.0, 0.0, 350.0, 350.0, "paid", "2026-12-05"),
+        ("INV-2026-002", 2, 1, "ديسمبر 2026", 350.0, 35.0, 315.0, 315.0, "paid", "2026-12-06"),
+        ("INV-2026-003", 3, 1, "ديسمبر 2026", 350.0, 0.0, 350.0, 150.0, "partial", "2026-12-07"),
+        ("INV-2026-004", 4, 1, "ديسمبر 2026", 350.0, 50.0, 300.0, 300.0, "paid", "2026-12-08"),
+        ("INV-2026-005", 5, 1, "ديسمبر 2026", 350.0, 0.0, 350.0, 350.0, "paid", "2026-12-10"),
+        ("INV-2026-006", 6, 1, "ديسمبر 2026", 430.0, 0.0, 430.0, 240.0, "partial", "2026-12-12"),
+        ("INV-2026-007", 7, 1, "ديسمبر 2026", 350.0, 0.0, 350.0, 0.0, "unpaid", "2026-12-15"),
+        # Branch 2: paid = 870, remaining = 460
+        ("INV-2026-008", 8, 2, "ديسمبر 2026", 320.0, 0.0, 320.0, 320.0, "paid", "2026-12-05"),
+        ("INV-2026-009", 9, 2, "ديسمبر 2026", 320.0, 48.0, 272.0, 272.0, "paid", "2026-12-09"),
+        ("INV-2026-010", 10, 2, "ديسمبر 2026", 320.0, 0.0, 320.0, 110.0, "partial", "2026-12-14"),
+        ("INV-2026-011", 11, 2, "ديسمبر 2026", 250.0, 0.0, 250.0, 168.0, "partial", "2026-12-18"),
+        ("INV-2026-012", 12, 2, "ديسمبر 2026", 168.0, 0.0, 168.0, 0.0, "unpaid", "2026-12-20"),
+    ]
+    cur.executemany(
+        """INSERT INTO invoices
+        (invoice_number, student_id, branch_id, billing_period, gross_amount, discount_amount, net_amount, paid_amount, status, due_date)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        invoices,
+    )
+
+    payments = [
+        ("REC-2026-001", 1, 1, 1, 350.0, "cash", "2026-12-05", "demo"),
+        ("REC-2026-002", 2, 2, 1, 315.0, "vodafone_cash", "2026-12-06", "demo"),
+        ("REC-2026-003", 3, 3, 1, 150.0, "cash", "2026-12-07", "demo"),
+        ("REC-2026-004", 4, 4, 1, 300.0, "instapay", "2026-12-08", "demo"),
+        ("REC-2026-005", 5, 5, 1, 350.0, "cash", "2026-12-10", "demo"),
+        ("REC-2026-006", 6, 6, 1, 240.0, "cash", "2026-12-12", "demo"),
+        ("REC-2026-007", 8, 8, 2, 320.0, "cash", "2026-12-05", "demo"),
+        ("REC-2026-008", 9, 9, 2, 272.0, "instapay", "2026-12-09", "demo"),
+        ("REC-2026-009", 10, 10, 2, 110.0, "cash", "2026-12-14", "demo"),
+        ("REC-2026-010", 11, 11, 2, 168.0, "vodafone_cash", "2026-12-18", "demo"),
+    ]
+    cur.executemany(
+        "INSERT INTO payments (receipt_number, invoice_id, student_id, branch_id, amount, method, paid_at, recorded_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        payments,
+    )
+
+    # 10. المصروفات (Branch 1 = 1143.00 ، Branch 2 = 550.00)
+    cur.executemany(
+        "INSERT INTO expenses (branch_id, category, title, amount, expense_date, notes, recorded_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [
+            (1, "إيجار ومرافق", "كهرباء ومياه وإنترنت ديسمبر", 643.0, "2026-12-10", "فاتورة شهرية", "demo"),
+            (1, "أدوات ومطبوعات", "طباعة ملازم وامتحانات", 500.0, "2026-12-16", "", "demo"),
+            (2, "إيجار ومرافق", "صيانة تكييف ونظافة", 550.0, "2026-12-14", "فرع المهندسين", "demo"),
+        ],
+    )
+
+    # 11. مستحقات المدرسين (Branch 1 = 1168.25 ، Branch 2 = 0.00)
+    cur.executemany(
+        "INSERT INTO teacher_payouts (teacher_id, branch_id, period_label, base_amount, bonus, deduction, paid_amount, paid_at, notes, recorded_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [
+            (1, 1, "ديسمبر 2026", 724.75, 50.0, 0.0, 774.75, "2026-12-20", "نسبة 65% من التحصيل + مكافأة", "demo"),
+            (2, 1, "ديسمبر 2026", 393.50, 0.0, 0.0, 393.50, "2026-12-22", "نسبة 60% من تحصيل الفيزياء", "demo"),
+        ],
+    )
+
+    # 12. المستخدمون
+    cur.executemany(
+        "INSERT INTO users (full_name, username, email, password_hash, role, branch_id, permissions_json, is_active, twofa_dismissed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [
+            ("حساب تجريبي", "demo", "demo@student.local", hash_password("demo123"), "owner", None, json.dumps(ALL_PERMISSIONS), 1, 1),
+            ("أ. طارق المنصور", "tarek", "tarek@student.local", hash_password("tarek123"), "branch_manager", 1, json.dumps([p for p in ALL_PERMISSIONS if not p.startswith("users.")]), 1, 1),
+            ("محاسب المركز", "acc", "acc@student.local", hash_password("acc123"), "accountant", None, json.dumps(["dashboard.view", "branches.view", "students.view", "teachers.view", "finance.view", "finance.create", "payouts.view", "payouts.create", "reports.view"]), 1, 1),
+        ],
+    )
+
+    # 13. سجل الحماية
+    cur.executemany(
+        "INSERT INTO security_logs (user_id, username, event_type, details, ip_address, severity, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [
+            (1, "demo", "login_success", "تسجيل دخول ناجح إلى لوحة التحكم", "127.0.0.1", "info", "2026-12-29 09:15:00"),
+            (1, "demo", "branch_sync", "تهيئة بيانات الفروع والملخص المالي التجريبية", "127.0.0.1", "info", "2026-12-29 09:20:00"),
+            (2, "tarek", "attendance_scan", "تسجيل حضور مجموعة ثالثة ثانوي - رياضيات", "127.0.0.1", "info", "2026-12-29 11:00:00"),
+            (1, "demo", "payment_recorded", "تحصيل إيصال REC-2026-010 بمبلغ 168.00 ج.م", "127.0.0.1", "info", "2026-12-29 12:10:00"),
+        ],
+    )
+
+
+def log_security_event(con: sqlite3.Connection, user: dict | None, event_type: str, details: str, ip: str = "127.0.0.1", severity: str = "info"):
+    con.execute(
+        "INSERT INTO security_logs (user_id, username, event_type, details, ip_address, severity, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (
+            user["id"] if user else None,
+            user["username"] if user else "guest",
+            event_type,
+            details,
+            ip,
+            severity,
+            datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        ),
+    )

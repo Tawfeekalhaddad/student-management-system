@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h5>إدارة الامتحانات والباركود</h5>
+        <small>{{ exams|length }} امتحان مسجل</small>
+    </div>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addExamModal">
+        <i class="fas fa-plus me-1"></i> امتحان جديد
+    </button>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table dt-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>الكود</th>
+                        <th>اسم الامتحان</th>
+                        <th>التاريخ</th>
+                        <th>الدرجة العظمى / النجاح</th>
+                        <th>المجموعات</th>
+                        <th>المرصود</th>
+                        <th>الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for ex in exams %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td><span class="badge badge-soft-navy">{{ ex.serial_number }}</span></td>
+                        <td class="fw-bold">{{ ex.name }}</td>
+                        <td>{{ ex.exam_date }}</td>
+                        <td><strong>{{ ex.max_grade }}</strong> / {{ ex.pass_grade }}</td>
+                        <td>{% for gn in ex.group_names %}<span class="badge badge-soft-primary me-1">{{ gn }}</span>{% endfor %}</td>
+                        <td><span class="badge badge-soft-success">{{ ex.graded_count }}</span></td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <a href="/grades?exam_id={{ ex.id }}" class="btn btn-sm btn-outline-primary" title="رصد الدرجات"><i class="fas fa-star"></i></a>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" title="باركود الامتحان" data-barcode-code="{{ ex.serial_number }}" data-barcode-label="{{ ex.name }}" data-barcode-sub="{{ ex.exam_date }}"><i class="fas fa-barcode"></i></button>
+                                <button type="button" class="btn btn-sm btn-outline-warning" data-edit-exam='{{ ex|tojson_ar }}'><i class="fas fa-pen"></i></button>
+                                <form method="POST" action="/exams/delete" data-confirm="هل تريد حذف الامتحان {{ ex.name }}؟">
+                                    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                                    <input type="hidden" name="id" value="{{ ex.id }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="addExamModal" tabindex="-1" aria-hidden="true" data-auto-modal="add">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">إنشاء امتحان جديد</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form method="POST" action="/exams/create">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <div class="modal-body">
+                    <div class="mb-3"><label class="form-label">اسم الامتحان *</label><input type="text" name="name" class="form-control" required></div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-4"><label class="form-label">الدرجة العظمى</label><input type="number" name="max_grade" class="form-control" value="100"></div>
+                        <div class="col-4"><label class="form-label">درجة النجاح</label><input type="number" name="pass_grade" class="form-control" value="50"></div>
+                        <div class="col-4"><label class="form-label">التاريخ</label><input type="date" name="exam_date" class="form-control" value="{{ today_iso }}"></div>
+                    </div>
+                    <label class="form-label">المجموعات المشاركة</label>
+                    <div class="border rounded-3 p-2" style="background:var(--bg-subtle)">
+                        {% for g in groups %}
+                        <div class="form-check"><input class="form-check-input" type="checkbox" name="group_ids[]" value="{{ g.id }}" id="ag_{{ g.id }}"><label class="form-check-label small" for="ag_{{ g.id }}">{{ g.name }}</label></div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button><button type="submit" class="btn btn-primary">إنشاء</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editExamModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">تعديل الامتحان</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form method="POST" action="/exams/update">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <input type="hidden" name="id" id="edit_exam_id">
+                <div class="modal-body">
+                    <div class="mb-3"><label class="form-label">اسم الامتحان *</label><input type="text" name="name" id="edit_exam_name" class="form-control" required></div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-4"><label class="form-label">العظمى</label><input type="number" name="max_grade" id="edit_exam_max" class="form-control"></div>
+                        <div class="col-4"><label class="form-label">النجاح</label><input type="number" name="pass_grade" id="edit_exam_pass" class="form-control"></div>
+                        <div class="col-4"><label class="form-label">التاريخ</label><input type="date" name="exam_date" id="edit_exam_date" class="form-control"></div>
+                    </div>
+                    <label class="form-label">المجموعات المشاركة</label>
+                    <div class="border rounded-3 p-2" style="background:var(--bg-subtle)">
+                        {% for g in groups %}
+                        <div class="form-check"><input class="form-check-input" type="checkbox" name="group_ids[]" value="{{ g.id }}" id="eg_{{ g.id }}"><label class="form-check-label small" for="eg_{{ g.id }}">{{ g.name }}</label></div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button><button type="submit" class="btn btn-accent">حفظ</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

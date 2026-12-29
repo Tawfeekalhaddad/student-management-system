@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h5>رصد درجات الامتحانات</h5>
+        <small>يدعم الإدخال السريع بالباركود وتعديل الدرجات المسجلة بكود التجاوز ({{ override_hint }})</small>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body py-3">
+        <form method="GET" action="/grades" class="row g-2 align-items-end">
+            <div class="col-md-6">
+                <label class="form-label">اختر الامتحان</label>
+                <select name="exam_id" class="form-select" data-auto-submit="true">
+                    {% for ex in exams %}
+                    <option value="{{ ex.id }}" {{ 'selected' if exam and ex.id == exam.id else '' }}>{{ ex.serial_number }} — {{ ex.name }} (من {{ ex.max_grade }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">مسح باركود الامتحان أو الطالب</label>
+                <input type="text" id="gradeBarcodeInput" class="form-control" placeholder="امسح كود طالب STU-1001 أو كود امتحان EXM-2026-01 واضغط Enter...">
+            </div>
+        </form>
+
+        <div id="quickEntryBox" class="alert alert-light border mt-3 mb-0 d-none">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+                <div class="d-flex align-items-center gap-2">
+                    <img id="qePhoto" class="avatar-sm d-none" alt="">
+                    <div><strong id="qeName"></strong> <span class="badge badge-soft-navy ms-1" id="qeSerial"></span></div>
+                </div>
+                <div class="d-flex gap-2 align-items-center">
+                    <input type="number" step="0.5" id="qeGrade" class="form-control form-control-sm" style="width:120px" placeholder="الدرجة">
+                    <button type="button" id="btnSaveQuickGrade" class="btn btn-sm btn-primary">حفظ سريع</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if exam %}
+<form method="POST" action="/grades/save-bulk">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <input type="hidden" name="exam_id" value="{{ exam.id }}">
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span><i class="fas fa-star me-2" style="color:var(--accent)"></i>{{ exam.name }} — الدرجة العظمى: {{ exam.max_grade }} | النجاح: {{ exam.pass_grade }}</span>
+            <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-save me-1"></i> حفظ كل الدرجات</button>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table">
+                    <thead><tr><th>الكود</th><th>الطالب</th><th>المجموعة</th><th>الدرجة</th><th>النسبة</th><th>النتيجة</th><th>تعديل بتجاوز</th></tr></thead>
+                    <tbody>
+                    {% for s in students %}
+                        <tr>
+                            <td><span class="badge badge-soft-navy">{{ s.serial_number }}</span></td>
+                            <td class="fw-bold">{{ s.name }}</td>
+                            <td class="small text-muted">{{ s.group_name or '-' }}</td>
+                            <td style="width:140px">
+                                <input type="number" step="0.5" min="0" max="{{ exam.max_grade }}" name="grade_{{ s.id }}" data-student-id="{{ s.id }}" class="form-control form-control-sm grade-input" value="{{ s.grade_val if s.grade_val is not none else '' }}" {{ 'readonly' if s.grade_val is not none else '' }}>
+                            </td>
+                            <td class="percent-{{ s.id }}">{{ ('%.1f%%'|format((s.grade_val / exam.max_grade) * 100)) if s.grade_val is not none and exam.max_grade else '-' }}</td>
+                            <td class="result-{{ s.id }}">
+                                {% if s.grade_val is none %}
+                                <span class="badge bg-secondary">لم يسجل</span>
+                                {% elif s.grade_val >= exam.pass_grade %}
+                                <span class="badge badge-soft-success">ناجح</span>
+                                {% else %}
+                                <span class="badge badge-soft-danger">راسب</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if s.grade_id %}
+                                <button type="button" class="btn btn-sm btn-outline-warning" data-override-grade='{{ {"grade_id": s.grade_id, "name": s.name, "grade": s.grade_val}|tojson_ar }}'><i class="fas fa-key me-1"></i> تعديل</button>
+                                {% else %}
+                                <span class="text-muted small">-</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</form>
+
+<div class="modal fade" id="gradeOverrideModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">تعديل درجة مسجّلة بكود التجاوز</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form id="gradeOverrideForm">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <input type="hidden" name="grade_id" id="ov_grade_id">
+                <div class="modal-body">
+                    <div class="mb-2 small">الطالب: <strong id="ov_student_name"></strong></div>
+                    <div class="mb-3"><label class="form-label">الدرجة الجديدة *</label><input type="number" step="0.5" name="new_grade" id="ov_new_grade" class="form-control" required></div>
+                    <div class="mb-3"><label class="form-label">كود التجاوز *</label><input type="password" name="override_code" id="ov_code" class="form-control" placeholder="{{ override_hint }}" required></div>
+                    <div><label class="form-label">سبب التعديل</label><input type="text" name="reason" id="ov_reason" class="form-control" placeholder="إعادة تصحيح ورقة الامتحان"></div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button><button type="submit" class="btn btn-accent">تأكيد التعديل</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+<script type="application/json" id="gradesPageConfig">{{ grades_cfg_json|safe }}</script>
+{% endif %}
+{% endblock %}

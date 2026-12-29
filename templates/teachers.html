@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h5>إدارة المدرسين</h5>
+        <small>{{ teachers|length }} مدرس مسجل</small>
+    </div>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addTeacherModal">
+        <i class="fas fa-plus me-1"></i> مدرس جديد
+    </button>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table dt-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>المدرس</th>
+                        <th>المادة</th>
+                        <th>الفرع</th>
+                        <th>الهاتف</th>
+                        <th>نظام الحساب</th>
+                        <th>المجموعات</th>
+                        <th>الحالة</th>
+                        <th>الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for t in teachers %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td class="fw-bold">{{ t.name }}</td>
+                        <td><span class="badge badge-soft-primary">{{ t.subject or '-' }}</span></td>
+                        <td>{{ t.branch_name or '-' }}</td>
+                        <td>{{ t.phone or '-' }}</td>
+                        <td>{{ (t.payout_rate|string + '%') if t.payout_type == 'percentage' else (t.payout_rate|money + ' ثابت') }}</td>
+                        <td>{{ t.groups_count }}</td>
+                        <td><span class="badge {{ 'badge-soft-success' if t.is_active else 'badge-soft-danger' }}">{{ 'نشط' if t.is_active else 'متوقف' }}</span></td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <a href="/payouts?teacher_id={{ t.id }}" class="btn btn-sm btn-outline-primary" title="المستحقات"><i class="fas fa-hand-holding-dollar"></i></a>
+                                <button type="button" class="btn btn-sm btn-outline-warning" data-edit-teacher='{{ t|tojson_ar }}'><i class="fas fa-pen"></i></button>
+                                <form method="POST" action="/teachers/delete" data-confirm="هل تريد حذف المدرس {{ t.name }}؟">
+                                    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                                    <input type="hidden" name="id" value="{{ t.id }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="addTeacherModal" tabindex="-1" aria-hidden="true" data-auto-modal="add">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">إضافة مدرس جديد</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form method="POST" action="/teachers/create">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <div class="modal-body">
+                    <div class="row g-2 mb-3">
+                        <div class="col-6"><label class="form-label">الاسم *</label><input type="text" name="name" class="form-control" required></div>
+                        <div class="col-6"><label class="form-label">المادة</label><input type="text" name="subject" class="form-control"></div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6"><label class="form-label">الهاتف</label><input type="text" name="phone" class="form-control"></div>
+                        <div class="col-6"><label class="form-label">البريد الإلكتروني</label><input type="email" name="email" class="form-control"></div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-4"><label class="form-label">الفرع</label><select name="branch_id" class="form-select">{% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></div>
+                        <div class="col-4"><label class="form-label">نوع المستحق</label><select name="payout_type" class="form-select"><option value="percentage">نسبة %</option><option value="fixed">راتب ثابت</option></select></div>
+                        <div class="col-4"><label class="form-label">القيمة / النسبة</label><input type="number" step="0.01" name="payout_rate" class="form-control" value="60"></div>
+                    </div>
+                    <div><label class="form-label">ملاحظات</label><textarea name="notes" rows="2" class="form-control"></textarea></div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button><button type="submit" class="btn btn-primary">إضافة</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editTeacherModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">تعديل بيانات المدرس</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form method="POST" action="/teachers/update">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <input type="hidden" name="id" id="edit_tid">
+                <div class="modal-body">
+                    <div class="row g-2 mb-3">
+                        <div class="col-6"><label class="form-label">الاسم *</label><input type="text" name="name" id="edit_tname" class="form-control" required></div>
+                        <div class="col-6"><label class="form-label">المادة</label><input type="text" name="subject" id="edit_tsubject" class="form-control"></div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6"><label class="form-label">الهاتف</label><input type="text" name="phone" id="edit_tphone" class="form-control"></div>
+                        <div class="col-6"><label class="form-label">البريد</label><input type="email" name="email" id="edit_temail" class="form-control"></div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-4"><label class="form-label">الفرع</label><select name="branch_id" id="edit_tbranch" class="form-select">{% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></div>
+                        <div class="col-4"><label class="form-label">نوع المستحق</label><select name="payout_type" id="edit_tptype" class="form-select"><option value="percentage">نسبة %</option><option value="fixed">ثابت</option></select></div>
+                        <div class="col-4"><label class="form-label">القيمة</label><input type="number" step="0.01" name="payout_rate" id="edit_tprate" class="form-control"></div>
+                    </div>
+                    <div class="mb-3"><label class="form-label">ملاحظات</label><textarea name="notes" id="edit_tnotes" rows="2" class="form-control"></textarea></div>
+                    <div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="is_active" value="1" id="edit_tactive"><label class="form-check-label small fw-bold" for="edit_tactive">مدرس نشط</label></div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button><button type="submit" class="btn btn-accent">حفظ</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

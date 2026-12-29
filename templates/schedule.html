@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h5>الجدول الأسبوعي للحصص</h5>
+        <small>{{ total_slots }} موعد أسبوعي مجدول</small>
+    </div>
+    <div class="d-flex gap-2">
+        <form method="GET" action="/schedule">
+            <select name="branch_id" class="form-select form-select-sm" data-auto-submit="true">
+                <option value="">كل الفروع</option>
+                {% for b in branches %}<option value="{{ b.id }}" {{ 'selected' if branch_filter == (b.id|string) else '' }}>{{ b.name }}</option>{% endfor %}
+            </select>
+        </form>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-action="print-page"><i class="fas fa-print"></i></button>
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addScheduleModal"><i class="fas fa-plus me-1"></i> موعد جديد</button>
+    </div>
+</div>
+
+<div class="row g-3 anim-stagger">
+    {% for day_idx, day_name in days_ar.items() %}
+    <div class="col-md-6 col-lg-4">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-calendar-day me-2" style="color:var(--accent)"></i>{{ day_name }}</span>
+                <span class="badge badge-soft-navy">{{ by_day[day_idx]|length }}</span>
+            </div>
+            <div class="card-body p-2">
+                {% for sc in by_day[day_idx] %}
+                <div class="p-2 mb-2 rounded-3 border" style="background:var(--bg-subtle)">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <div class="flex-1-min0">
+                            <div class="fw-bold small text-truncate">{{ sc.group_name }}</div>
+                            <div class="small text-muted"><i class="fas fa-clock me-1"></i>{{ sc.start_time }} - {{ sc.end_time }}</div>
+                            <div class="small text-muted"><i class="fas fa-chalkboard-user me-1"></i>{{ sc.teacher_name or '-' }} · {{ sc.room_name or '-' }}</div>
+                        </div>
+                        <div class="d-flex gap-1 no-print">
+                            <button type="button" class="btn btn-sm btn-outline-warning py-0 px-2" data-edit-schedule='{{ sc|tojson_ar }}'><i class="fas fa-pen"></i></button>
+                            <form method="POST" action="/schedule/delete" data-confirm="هل تريد حذف هذا الموعد؟">
+                                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                                <input type="hidden" name="id" value="{{ sc.id }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2"><i class="fas fa-trash"></i></button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                {% else %}
+                <div class="text-center text-muted small py-3">لا توجد حصص</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="modal fade" id="addScheduleModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">إضافة موعد جديد</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form method="POST" action="/schedule/create">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <div class="modal-body">
+                    <div class="row g-2 mb-3">
+                        <div class="col-6"><label class="form-label">الفرع</label><select name="branch_id" class="form-select">{% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></div>
+                        <div class="col-6"><label class="form-label">اليوم</label><select name="day_of_week" class="form-select">{% for d, n in days_ar.items() %}<option value="{{ d }}">{{ n }}</option>{% endfor %}</select></div>
+                    </div>
+                    <div class="mb-3"><label class="form-label">المجموعة</label><select name="group_id" class="form-select">{% for g in groups %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}</select></div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6"><label class="form-label">المدرس</label><select name="teacher_id" class="form-select"><option value="">--</option>{% for t in teachers %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}</select></div>
+                        <div class="col-6"><label class="form-label">القاعة</label><select name="room_id" class="form-select"><option value="">--</option>{% for r in rooms %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}</select></div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6"><label class="form-label">من</label><input type="time" name="start_time" class="form-control" value="16:00" required></div>
+                        <div class="col-6"><label class="form-label">إلى</label><input type="time" name="end_time" class="form-control" value="18:00" required></div>
+                    </div>
+                    <div><label class="form-label">ملاحظات</label><input type="text" name="notes" class="form-control"></div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button><button type="submit" class="btn btn-primary">إضافة</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editScheduleModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">تعديل الموعد</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form method="POST" action="/schedule/update">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <input type="hidden" name="id" id="edit_sc_id">
+                <div class="modal-body">
+                    <div class="row g-2 mb-3">
+                        <div class="col-6"><label class="form-label">الفرع</label><select name="branch_id" id="edit_sc_branch" class="form-select">{% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></div>
+                        <div class="col-6"><label class="form-label">اليوم</label><select name="day_of_week" id="edit_sc_day" class="form-select">{% for d, n in days_ar.items() %}<option value="{{ d }}">{{ n }}</option>{% endfor %}</select></div>
+                    </div>
+                    <div class="mb-3"><label class="form-label">المجموعة</label><select name="group_id" id="edit_sc_group" class="form-select">{% for g in groups %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}</select></div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6"><label class="form-label">المدرس</label><select name="teacher_id" id="edit_sc_teacher" class="form-select"><option value="">--</option>{% for t in teachers %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}</select></div>
+                        <div class="col-6"><label class="form-label">القاعة</label><select name="room_id" id="edit_sc_room" class="form-select"><option value="">--</option>{% for r in rooms %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}</select></div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6"><label class="form-label">من</label><input type="time" name="start_time" id="edit_sc_start" class="form-control" required></div>
+                        <div class="col-6"><label class="form-label">إلى</label><input type="time" name="end_time" id="edit_sc_end" class="form-control" required></div>
+                    </div>
+                    <div><label class="form-label">ملاحظات</label><input type="text" name="notes" id="edit_sc_notes" class="form-control"></div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button><button type="submit" class="btn btn-accent">حفظ</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

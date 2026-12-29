@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h5>مستحقات وحاسبة صرف المدرسين</h5>
+        <small>احتساب آلي لنسبة المدرس أو الراتب الثابت مع المكافآت والخصومات</small>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-header"><i class="fas fa-calculator me-2" style="color:var(--accent)"></i>صرف مستحق لمدرس</div>
+            <div class="card-body">
+                <form method="GET" action="/payouts" class="mb-3">
+                    <label class="form-label">اختر المدرس</label>
+                    <select name="teacher_id" class="form-select" data-auto-submit="true">
+                        {% for t in teachers %}
+                        <option value="{{ t.id }}" {{ 'selected' if selected_teacher and t.id == selected_teacher.id else '' }}>{{ t.name }} — {{ t.subject }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+
+                {% if selected_teacher %}
+                <div class="p-3 rounded-3 mb-3 small" style="background:var(--bg-subtle)">
+                    <div class="d-flex justify-content-between mb-1"><span>إجمالي تحصيل مجموعاته:</span><strong>{{ calc.collected|money }}</strong></div>
+                    <div class="d-flex justify-content-between mb-1"><span>المستحق الكلي ({{ selected_teacher.payout_rate }}{{ '%' if selected_teacher.payout_type == 'percentage' else ' ثابت' }}):</span><strong>{{ calc.gross_due|money }}</strong></div>
+                    <div class="d-flex justify-content-between mb-1"><span>تم صرفه سابقاً:</span><span class="text-muted">{{ calc.already_paid|money }}</span></div>
+                    <hr class="my-2">
+                    <div class="d-flex justify-content-between fw-bold text-primary"><span>المتبقي للصرف:</span><span>{{ calc.remaining|money }}</span></div>
+                </div>
+
+                <form method="POST" action="/payouts/create" id="payoutCreateForm" data-base-remaining="{{ calc.remaining }}">
+                    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                    <input type="hidden" name="teacher_id" value="{{ selected_teacher.id }}">
+                    <input type="hidden" name="base_amount" value="{{ calc.remaining }}">
+                    <div class="row g-2 mb-3">
+                        <div class="col-6"><label class="form-label">مكافأة (+)</label><input type="number" step="0.01" name="bonus" id="po_bonus" class="form-control" value="0"></div>
+                        <div class="col-6"><label class="form-label">خصم (-)</label><input type="number" step="0.01" name="deduction" id="po_deduction" class="form-control" value="0"></div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6"><label class="form-label">الصافي المدفوع *</label><input type="number" step="0.01" name="paid_amount" id="po_paid" class="form-control fw-bold" value="{{ calc.remaining }}" required></div>
+                        <div class="col-6"><label class="form-label">تاريخ الصرف</label><input type="date" name="paid_at" class="form-control" value="{{ today_iso }}"></div>
+                    </div>
+                    <div class="mb-3"><label class="form-label">الفترة / ملاحظات</label><input type="text" name="notes" class="form-control" placeholder="مستحقات ديسمبر 2026"></div>
+                    <button type="submit" class="btn btn-primary w-100"><i class="fas fa-hand-holding-dollar me-1"></i> تسجيل الصرف</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header"><i class="fas fa-clock-rotate-left me-2" style="color:var(--accent)"></i>سجل صرف المستحقات</div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table dt-table">
+                        <thead><tr><th>التاريخ</th><th>المدرس</th><th>الفرع</th><th>الأساسي</th><th>مكافأة/خصم</th><th>المدفوع</th></tr></thead>
+                        <tbody>
+                        {% for p in payouts %}
+                            <tr>
+                                <td>{{ p.paid_at }}</td>
+                                <td class="fw-bold">{{ p.teacher_name }}</td>
+                                <td class="small text-muted">{{ p.branch_name }}</td>
+                                <td>{{ p.base_amount|money }}</td>
+                                <td class="small">+{{ p.bonus }} / -{{ p.deduction }}</td>
+                                <td class="text-success fw-bold">{{ p.paid_amount|money }}</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

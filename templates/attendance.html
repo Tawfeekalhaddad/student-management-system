@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h5>تسجيل الحضور والانصراف بالباركود</h5>
+        <small>يدعم قارئ الباركود السريع، كود التجاوز للغياب المتكرر ({{ override_hint }})، والحضور التعويضي</small>
+    </div>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newLectureModal">
+        <i class="fas fa-plus me-1"></i> فتح محاضرة جديدة
+    </button>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body py-3">
+        <form method="GET" action="/attendance" class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label">المجموعة</label>
+                <select name="group_id" class="form-select" data-auto-submit="true">
+                    {% for g in groups %}<option value="{{ g.id }}" {{ 'selected' if g.id == group_id else '' }}>{{ g.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-5">
+                <label class="form-label">المحاضرة / الجلسة</label>
+                <select name="lecture_id" class="form-select" data-auto-submit="true">
+                    {% for l in lectures %}<option value="{{ l.id }}" {{ 'selected' if l.id == lecture_id else '' }}>{{ l.lecture_date }} — {{ l.title }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-outline-primary w-100">عرض</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if lecture_id %}
+<div class="scanner-box mb-4">
+    <div class="row align-items-center g-3">
+        <div class="col-lg-7">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <h6 class="fw-bold mb-0"><i class="fas fa-barcode me-2" style="color:var(--accent)"></i>ماسح الباركود المباشر</h6>
+                <span class="badge bg-light text-dark">إجمالي الحضور: <strong id="scannerPresentCount">{{ counters.present + counters.comp }}</strong></span>
+            </div>
+            <input type="text" id="serialInput" class="form-control scanner-input" placeholder="امسح كود الطالب أو اكتب مثلاً STU-1001 واضغط Enter..." autocomplete="off" autofocus>
+
+            <div id="exceedAlert" class="alert alert-warning mt-3 mb-0 d-none text-dark">
+                <div class="fw-bold small mb-2"><i class="fas fa-triangle-exclamation me-1"></i> <span id="exceedMsg"></span></div>
+                <div class="d-flex gap-2">
+                    <input type="password" id="exceedCode" class="form-control form-control-sm" placeholder="كود التجاوز (مثلاً {{ override_hint }})">
+                    <button type="button" id="btnAllowExceed" class="btn btn-sm btn-accent">سماح</button>
+                    <button type="button" id="btnCancelExceed" class="btn btn-sm btn-light">إلغاء</button>
+                </div>
+            </div>
+
+            <div id="compAlert" class="alert alert-info mt-3 mb-0 d-none text-dark">
+                <div class="small fw-bold mb-2" id="compMsg"></div>
+                <div class="d-flex gap-2">
+                    <button type="button" id="btnConfirmComp" class="btn btn-sm btn-primary">تأكيد حضور تعويضي</button>
+                    <button type="button" id="btnCancelComp" class="btn btn-sm btn-light">إلغاء</button>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="student-preview" id="studentPreview">
+                <img id="studentPhoto" class="student-photo-lg mb-2 d-none" alt="">
+                <h5 class="fw-bold mb-1" id="studentName"></h5>
+                <span class="badge bg-light text-dark" id="studentSerial"></span>
+                <span class="badge bg-danger ms-1 d-none" id="studentBalanceBadge"></span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-4"><div class="card stat-card"><div class="card-body p-3 text-center"><div class="stat-value text-success" id="presentCount">{{ counters.present }}</div><div class="stat-label">حاضر</div></div></div></div>
+    <div class="col-4"><div class="card stat-card"><div class="card-body p-3 text-center"><div class="stat-value text-danger" id="absentCount">{{ counters.absent }}</div><div class="stat-label">غائب</div></div></div></div>
+    <div class="col-4"><div class="card stat-card"><div class="card-body p-3 text-center"><div class="stat-value text-warning" id="excusedCount">{{ counters.excused }}</div><div class="stat-label">معذور</div></div></div></div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header"><i class="fas fa-users me-2" style="color:var(--accent)"></i>كشف طلاب المجموعة</div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table">
+                <thead><tr><th>الكود</th><th>الطالب</th><th>غيابات سابقة</th><th>المتأخرات</th><th>الحالة</th><th>الإجراءات</th></tr></thead>
+                <tbody id="studentsBody" data-comp-count="{{ comp_records|length }}">
+                {% for s in group_students %}
+                    <tr id="row_{{ s.id }}" data-student-row="1" data-status="{{ s.att_status }}">
+                        <td><span class="badge badge-soft-navy">{{ s.serial_number }}</span></td>
+                        <td class="fw-bold">{{ s.name }}</td>
+                        <td><span class="badge {{ 'badge-soft-danger' if s.absences_total >= 3 else 'badge-soft-primary' }}">{{ s.absences_total }}</span></td>
+                        <td>{{ s.balance|money if s.balance > 0 else 'خالص' }}</td>
+                        <td>
+                            <span id="sbadge_{{ s.id }}" class="badge {{ 'badge-soft-success' if s.att_status == 'present' else ('badge-soft-warning' if s.att_status == 'excused' else ('badge-soft-primary' if s.att_status == 'compensatory' else 'badge-soft-danger')) }}">
+                                {{ 'حاضر' if s.att_status == 'present' else ('معذور' if s.att_status == 'excused' else ('تعويضي' if s.att_status == 'compensatory' else 'غائب')) }}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <button type="button" class="btn btn-sm btn-outline-success" data-mark-att="present" data-student-id="{{ s.id }}">حاضر</button>
+                                <button type="button" class="btn btn-sm btn-outline-warning" data-mark-att="excused" data-student-id="{{ s.id }}">معذور</button>
+                                <button type="button" class="btn btn-sm btn-outline-danger" data-mark-att="absent" data-student-id="{{ s.id }}">غائب</button>
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% if comp_records %}
+<div class="card">
+    <div class="card-header"><i class="fas fa-repeat me-2 text-primary"></i>الطلاب المسجلون حضور تعويضي في هذه الجلسة</div>
+    <div class="card-body p-0">
+        <table class="table">
+            <thead><tr><th>الكود</th><th>الطالب</th><th>مجموعته الأصلية</th><th>ملاحظات</th></tr></thead>
+            <tbody>
+            {% for c in comp_records %}
+                <tr><td><code>{{ c.serial_number }}</code></td><td class="fw-bold">{{ c.student_name }}</td><td>{{ c.orig_group or '-' }}</td><td>{{ c.notes }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<script type="application/json" id="attendancePageConfig">{{ att_cfg_json|safe }}</script>
+{% else %}
+<div class="alert alert-info">لا توجد محاضرات مسجلة لهذه المجموعة بعد — افتح محاضرة جديدة لبدء تسجيل الحضور.</div>
+{% endif %}
+
+<div class="modal fade" id="newLectureModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">فتح محاضرة جديدة</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form method="POST" action="/attendance/lecture/create">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <div class="modal-body">
+                    <div class="mb-3"><label class="form-label">المجموعة</label><select name="group_id" class="form-select">{% for g in groups %}<option value="{{ g.id }}" {{ 'selected' if g.id == group_id else '' }}>{{ g.name }}</option>{% endfor %}</select></div>
+                    <div class="mb-3"><label class="form-label">عنوان المحاضرة *</label><input type="text" name="title" class="form-control" placeholder="مثلاً: المحاضرة 4 - مراجعة" required></div>
+                    <div class="mb-3"><label class="form-label">التاريخ</label><input type="date" name="lecture_date" class="form-control" value="{{ today_iso }}"></div>
+                    <div><label class="form-label">ملاحظات</label><input type="text" name="notes" class="form-control"></div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button><button type="submit" class="btn btn-primary">فتح الجلسة</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

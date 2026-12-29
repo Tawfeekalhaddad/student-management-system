@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: student-management-system
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: OVERRIDE_CODE
+        value: "1234"
+      - key: MAX_ABSENCES
+        value: "3"

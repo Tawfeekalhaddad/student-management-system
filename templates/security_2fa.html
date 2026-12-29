@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h5>المصادقة الثنائية (2FA - Google Authenticator)</h5>
+        <small>تأمين حسابك برمز متغيّر كل 30 ثانية + 8 رموز استرداد طارئة</small>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header"><i class="fas fa-qrcode me-2" style="color:var(--accent)"></i>حالة الحماية والإعداد</div>
+            <div class="card-body text-center">
+                {% if user.totp_enabled %}
+                <div class="alert alert-success text-start mb-4">
+                    <i class="fas fa-shield-check me-2"></i><strong>المصادقة الثنائية مفعّلة حالياً على حسابك!</strong>
+                </div>
+                <form method="POST" action="/security/2fa/disable" data-confirm="هل تريد فعلاً تعطيل المصادقة الثنائية 2FA؟" data-confirm-type="warning">
+                    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                    <button type="submit" class="btn btn-outline-danger"><i class="fas fa-shield-xmark me-1"></i> تعطيل 2FA</button>
+                </form>
+                {% else %}
+                <p class="small text-muted mb-3">امسح رمز QR التالي باستخدام <strong>Google Authenticator</strong> أو <strong>Authy</strong> ثم أدخل الرمز المكون من 6 أرقام لتفعيل الحماية:</p>
+                <div class="qr-frame mb-3" id="qrBox"></div>
+                <div class="small text-muted mb-3">المفتاح اليدوي: <code class="user-select-all fw-bold">{{ totp_secret }}</code></div>
+                <form method="POST" action="/security/2fa/enable" class="d-flex gap-2 justify-content-center" style="max-width:320px;margin:0 auto">
+                    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                    <input type="text" name="code" class="form-control text-center fw-bold" placeholder="123456" maxlength="6" required>
+                    <button type="submit" class="btn btn-primary">تفعيل</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header"><i class="fas fa-key me-2" style="color:var(--accent)"></i>رموز الاسترداد الطارئة</div>
+            <div class="card-body">
+                {% if recovery_codes %}
+                <p class="small text-muted mb-3">احتفظ بهذه الرموز في مكان آمن — كل رمز يُستخدم لمرة واحدة في حال فقدان هاتفك:</p>
+                <div class="recovery-grid">
+                    {% for rc in recovery_codes %}
+                    <div class="recovery-code">{{ rc }}</div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center text-muted py-5 small">
+                    <i class="fas fa-lock fa-2x mb-2 opacity-50 d-block"></i>
+                    تظهر رموز الاسترداد فور تفعيل المصادقة الثنائية (2FA).
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if not user.totp_enabled %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var box = document.getElementById('qrBox');
+    if (box && window.QRCode) {
+        new window.QRCode(box, { text: {{ totp_uri|tojson_ar|safe }}, width: 180, height: 180 });
+    }
+});
+</script>
+{% endif %}
+{% endblock %}

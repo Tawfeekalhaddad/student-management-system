@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>{{ page_title }} - نظام إدارة الطلاب</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com/">
+    <link rel="preconnect" href="https://fonts.gstatic.com/" crossorigin="">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/bootstrap.rtl.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/dataTables.bootstrap5.min.css">
+    <link rel="stylesheet" href="/static/css/buttons.bootstrap5.min.css">
+    <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+
+<aside class="app-sidebar no-print" id="appSidebar" aria-label="القائمة الرئيسية">
+    <div class="sidebar-brand">
+        <div class="brand-icon"><i class="fas fa-graduation-cap"></i></div>
+        <div class="min-w-0">
+            <h5 class="brand-title">نظام إدارة الطلاب</h5>
+            <span class="brand-sub">{{ user.full_name if user else 'حساب تجريبي' }}</span>
+        </div>
+    </div>
+
+    <nav class="sidebar-nav">
+        <div class="nav-section-label">الرئيسية</div>
+        <a href="/dashboard" class="nav-link {{ 'active' if active_page == 'dashboard' else '' }}">
+            <i class="fas fa-gauge-high"></i><span>لوحة التحكم</span>
+        </a>
+
+        <div class="nav-section-label">إدارة المركز</div>
+        <a href="/branches" class="nav-link {{ 'active' if active_page == 'branches' else '' }}">
+            <i class="fas fa-building"></i><span>الفروع والملخص</span>
+        </a>
+        <a href="/groups" class="nav-link {{ 'active' if active_page == 'groups' else '' }}">
+            <i class="fas fa-users"></i><span>المجموعات</span>
+        </a>
+        <a href="/students" class="nav-link {{ 'active' if active_page == 'students' else '' }}">
+            <i class="fas fa-user-graduate"></i><span>الطلاب</span>
+        </a>
+        <a href="/teachers" class="nav-link {{ 'active' if active_page == 'teachers' else '' }}">
+            <i class="fas fa-chalkboard-user"></i><span>المدرسون</span>
+        </a>
+        <a href="/rooms" class="nav-link {{ 'active' if active_page == 'rooms' else '' }}">
+            <i class="fas fa-door-open"></i><span>القاعات</span>
+        </a>
+        <a href="/schedule" class="nav-link {{ 'active' if active_page == 'schedule' else '' }}">
+            <i class="fas fa-calendar-week"></i><span>الجدول الأسبوعي</span>
+        </a>
+
+        <div class="nav-section-label">الحضور والامتحانات</div>
+        <a href="/attendance" class="nav-link {{ 'active' if active_page == 'attendance' else '' }}">
+            <i class="fas fa-clipboard-check"></i><span>تسجيل الحضور</span>
+        </a>
+        <a href="/exams" class="nav-link {{ 'active' if active_page == 'exams' else '' }}">
+            <i class="fas fa-file-lines"></i><span>الامتحانات</span>
+        </a>
+        <a href="/grades" class="nav-link {{ 'active' if active_page == 'grades' else '' }}">
+            <i class="fas fa-star"></i><span>الدرجات</span>
+        </a>
+
+        <div class="nav-section-label">المالية والمستحقات</div>
+        <a href="/finance" class="nav-link {{ 'active' if active_page == 'finance' else '' }}">
+            <i class="fas fa-coins"></i><span>المالية والتحصيل</span>
+        </a>
+        <a href="/payouts" class="nav-link {{ 'active' if active_page == 'payouts' else '' }}">
+            <i class="fas fa-hand-holding-dollar"></i><span>مستحقات المدرسين</span>
+        </a>
+
+        <div class="nav-section-label">التقارير والإدارة</div>
+        <a href="/reports" class="nav-link {{ 'active' if active_page == 'reports' else '' }}">
+            <i class="fas fa-chart-column"></i><span>التقارير والإحصائيات</span>
+        </a>
+        <a href="/users" class="nav-link {{ 'active' if active_page == 'users' else '' }}">
+            <i class="fas fa-user-shield"></i><span>المستخدمون والصلاحيات</span>
+        </a>
+        <a href="/security/logs" class="nav-link {{ 'active' if active_page == 'security_logs' else '' }}">
+            <i class="fas fa-shield-halved"></i><span>سجل الحماية</span>
+        </a>
+
+        <div class="nav-section-label">الحساب</div>
+        <a href="/security/2fa" class="nav-link {{ 'active' if active_page == 'security_2fa' else '' }}">
+            <i class="fas fa-qrcode"></i><span>المصادقة الثنائية</span>
+        </a>
+    </nav>
+
+    <div class="sidebar-footer">
+        <form method="POST" action="/logout">
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+            <button type="submit" class="btn-logout">
+                <i class="fas fa-right-from-bracket"></i>
+                <span>تسجيل الخروج</span>
+            </button>
+        </form>
+    </div>
+</aside>
+<div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+<div class="app-main">
+    <header class="app-topbar no-print">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+            <button type="button" class="btn btn-sm btn-light d-lg-none" id="toggleSidebarBtn" aria-label="فتح القائمة">
+                <i class="fas fa-bars"></i>
+            </button>
+            <h1 class="topbar-title">{{ page_title }}</h1>
+        </div>
+
+        <div class="topbar-meta">
+            {% if user and user.role == 'owner' %}
+            <span class="topbar-chip chip-owner d-none d-md-inline-flex">
+                <i class="fas fa-crown"></i>
+                <span>مالك النظام</span>
+            </span>
+            {% endif %}
+
+            {% if user and user.totp_enabled %}
+            <a href="/security/2fa" class="topbar-chip chip-2fa-on" title="المصادقة الثنائية مفعّلة">
+                <i class="fas fa-shield-check"></i>
+                <span class="d-none d-sm-inline">2FA مفعّل</span>
+            </a>
+            {% else %}
+            <a href="/security/2fa" class="topbar-chip chip-2fa-off" title="المصادقة الثنائية">
+                <i class="fas fa-shield-halved"></i>
+                <span class="d-none d-sm-inline">تفعيل 2FA</span>
+            </a>
+            {% endif %}
+
+            <span class="topbar-chip topbar-date">
+                <i class="fas fa-calendar-day"></i>
+                <span>{{ today_str }}</span>
+            </span>
+        </div>
+    </header>
+
+    <main class="app-content anim-fade-up">
+        {% for kind, msg in flashes %}
+        <div class="alert alert-{{ kind }} auto-dismiss-alert d-flex align-items-center gap-2 rounded-3 mb-3 no-print">
+            <i class="fas fa-{{ 'circle-check' if kind == 'success' else ('triangle-exclamation' if kind == 'warning' else 'circle-xmark') }}"></i>
+            <span>{{ msg }}</span>
+        </div>
+        {% endfor %}
+
+        {% block content %}{% endblock %}
+    </main>
+</div>
+
+<!-- نافذة التأكيد الاحترافية الموحدة -->
+<div class="modal fade" id="appConfirmModal" tabindex="-1" aria-hidden="true" aria-labelledby="appConfirmTitle">
+    <div class="modal-dialog modal-dialog-centered confirm-modal-dialog">
+        <div class="modal-content confirm-modal-content">
+            <div class="modal-body text-center p-4">
+                <div class="confirm-icon-ring is-danger mx-auto mb-3" id="appConfirmIconRing">
+                    <i class="fas fa-triangle-exclamation" id="appConfirmIcon"></i>
+                </div>
+                <h5 class="fw-800 mb-2" id="appConfirmTitle" style="color:var(--navy-900)">تأكيد الإجراء</h5>
+                <p class="text-muted small mb-4" id="appConfirmMessage"></p>
+                <div class="d-flex gap-2 justify-content-center">
+                    <button type="button" class="btn btn-danger flex-fill" id="appConfirmSubmitBtn">تأكيد</button>
+                    <button type="button" class="btn btn-light flex-fill" data-bs-dismiss="modal">إلغاء</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- نافذة الباركود المشتركة -->
+<div class="modal fade" id="barcodeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content text-center">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">بطاقة الباركود</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body py-4">
+                <h6 class="fw-bold mb-1" id="barcodeLabel"></h6>
+                <small class="text-muted d-block mb-3" id="barcodeSub"></small>
+                <div id="barcodeDisplay" class="d-flex justify-content-center my-2"></div>
+                <code id="barcodeText" class="d-block mt-2 fw-bold"></code>
+            </div>
+            <div class="modal-footer justify-content-center">
+                <button type="button" class="btn btn-primary btn-sm" data-action="print-barcode">
+                    <i class="fas fa-print me-1"></i> طباعة الباركود
+                </button>
+                <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">إغلاق</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="/static/js/jquery-3.7.1.min.js"></script>
+<script src="/static/js/bootstrap.bundle.min.js"></script>
+<script src="/static/js/jquery.dataTables.min.js"></script>
+<script src="/static/js/dataTables.bootstrap5.min.js"></script>
+<script src="/static/js/dataTables.buttons.min.js"></script>
+<script src="/static/js/buttons.bootstrap5.min.js"></script>
+<script src="/static/js/jszip.min.js"></script>
+<script src="/static/js/buttons.html5.min.js"></script>
+<script src="/static/js/buttons.print.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<script src="/static/js/app.js"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

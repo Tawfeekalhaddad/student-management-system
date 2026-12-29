@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h5>سجل الحماية والتدقيق الأمني</h5>
+        <small>تتبع محاولات الدخول، أكواد التجاوز، إلغاء الإيصالات، وتغييرات الصلاحيات</small>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table dt-table">
+                <thead><tr><th>#</th><th>الوقت</th><th>المستخدم</th><th>الحدث</th><th>التفاصيل</th><th>IP</th><th>المستوى</th></tr></thead>
+                <tbody>
+                {% for lg in logs %}
+                    <tr>
+                        <td>{{ lg.id }}</td>
+                        <td class="small text-muted">{{ lg.created_at }}</td>
+                        <td><code>{{ lg.username }}</code></td>
+                        <td class="fw-bold">{{ lg.event_type }}</td>
+                        <td>{{ lg.details }}</td>
+                        <td><code>{{ lg.ip_address }}</code></td>
+                        <td>
+                            <span class="badge {{ 'badge-soft-danger' if lg.severity == 'danger' else ('badge-soft-warning' if lg.severity == 'warning' else 'badge-soft-primary') }}">
+                                {{ lg.severity }}
+                            </span>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

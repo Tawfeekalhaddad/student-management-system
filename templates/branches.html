@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h5>إدارة الفروع والملخص الشامل</h5>
+        <small>{{ branches|length }} فرع مسجل</small>
+    </div>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addBranchModal">
+        <i class="fas fa-plus me-1"></i> فرع جديد
+    </button>
+</div>
+
+<!-- فلتر فترة الملخص المالي للفروع -->
+<div class="card mb-3 no-print">
+    <div class="card-body py-3">
+        <form method="GET" action="/branches" class="row g-2 align-items-end">
+            <div class="col-sm-4 col-md-3">
+                <label class="form-label">من تاريخ</label>
+                <input type="date" name="from" class="form-control" value="{{ date_from }}">
+            </div>
+            <div class="col-sm-4 col-md-3">
+                <label class="form-label">إلى تاريخ</label>
+                <input type="date" name="to" class="form-control" value="{{ date_to }}">
+            </div>
+            <div class="col-sm-4 col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-fill"><i class="fas fa-filter me-1"></i> تحديث الملخص</button>
+                <button type="button" class="btn btn-outline-secondary" data-action="print-page"><i class="fas fa-print"></i></button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- إجمالي الفروع الموحّد -->
+<div class="row g-3 mb-4 anim-stagger">
+    <div class="col-6 col-lg-3"><div class="card stat-card"><div class="card-body d-flex align-items-center gap-3 p-3">
+        <div class="stat-icon" style="background:var(--success-soft);color:var(--success)"><i class="fas fa-arrow-trend-up"></i></div>
+        <div><div class="stat-value" style="font-size:1.2rem">{{ totals.revenue|money }}</div><div class="stat-label">إجمالي التحصيل</div></div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card stat-card"><div class="card-body d-flex align-items-center gap-3 p-3">
+        <div class="stat-icon" style="background:var(--danger-soft);color:var(--danger)"><i class="fas fa-arrow-trend-down"></i></div>
+        <div><div class="stat-value" style="font-size:1.2rem">{{ totals.total_out|money }}</div><div class="stat-label">المصروفات والمستحقات</div></div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card stat-card"><div class="card-body d-flex align-items-center gap-3 p-3">
+        <div class="stat-icon" style="background:var(--info-soft);color:var(--navy-700)"><i class="fas fa-scale-balanced"></i></div>
+        <div><div class="stat-value" style="font-size:1.2rem">{{ totals.net|money }}</div><div class="stat-label">صافي الربح الكلي</div></div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card stat-card"><div class="card-body d-flex align-items-center gap-3 p-3">
+        <div class="stat-icon" style="background:var(--warning-soft);color:var(--accent-dark)"><i class="fas fa-clock"></i></div>
+        <div><div class="stat-value" style="font-size:1.2rem">{{ totals.arrears|money }}</div><div class="stat-label">متأخرات التحصيل</div></div>
+    </div></div></div>
+</div>
+
+<!-- جدول مقارنة الفروع -->
+<div class="card mb-4">
+    <div class="card-header"><i class="fas fa-chart-pie me-2" style="color:var(--accent)"></i>الملخص المالي والتشغيلي لكل فرع</div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>الفرع</th>
+                        <th>الطلاب</th>
+                        <th>المجموعات</th>
+                        <th>القاعات</th>
+                        <th>الإيرادات</th>
+                        <th>المصروفات</th>
+                        <th>مستحقات المدرسين</th>
+                        <th>المتأخرات</th>
+                        <th>صافي الربح</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for b in branches %}
+                    <tr>
+                        <td><strong>{{ b.name }}</strong></td>
+                        <td><span class="badge badge-soft-primary">{{ b.students_count }}</span></td>
+                        <td>{{ b.groups_count }}</td>
+                        <td>{{ b.rooms_count }}</td>
+                        <td class="text-success fw-bold">{{ b.revenue|money }}</td>
+                        <td class="text-danger">{{ b.expenses|money }}</td>
+                        <td class="text-warning fw-semibold">{{ b.payouts|money }}</td>
+                        <td class="text-muted">{{ b.arrears|money }}</td>
+                        <td>
+                            <span class="badge {{ 'badge-soft-success' if b.net_profit >= 0 else 'badge-soft-danger' }}">
+                                {{ b.net_profit|money }}
+                            </span>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- بطاقات إدارة الفروع -->
+<div class="row g-3 anim-stagger">
+    {% for b in branches %}
+    <div class="col-md-6 col-lg-4">
+        <div class="card group-card h-100">
+            <div class="card-body d-flex flex-column">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                    <div class="d-flex align-items-center gap-2 flex-1-min0">
+                        <div class="stat-icon" style="background:linear-gradient(135deg,var(--navy-900),var(--navy-700));color:var(--accent)">
+                            <i class="fas fa-building"></i>
+                        </div>
+                        <div class="flex-1-min0">
+                            <h6 class="fw-bold mb-0 text-truncate">{{ b.name }}</h6>
+                            <small class="text-muted text-truncate d-block">{{ b.address or 'بدون عنوان' }}</small>
+                        </div>
+                    </div>
+                    <span class="badge flex-shrink-0 {{ 'badge-soft-success' if b.is_active else 'badge-soft-danger' }}">
+                        {{ 'نشط' if b.is_active else 'متوقف' }}
+                    </span>
+                </div>
+
+                <div class="small text-muted mb-3">
+                    <div><i class="fas fa-user-tie me-1"></i> المدير: {{ b.manager_name or '-' }}</div>
+                    <div><i class="fas fa-phone me-1"></i> الهاتف: {{ b.phone or '-' }}</div>
+                </div>
+
+                <div class="row g-2 text-center p-2 rounded-3 mb-3" style="background:var(--bg-subtle)">
+                    <div class="col-4"><div class="fw-bold text-primary">{{ b.students_count }}</div><small class="text-muted" style="font-size:0.72rem">طالب</small></div>
+                    <div class="col-4"><div class="fw-bold text-success">{{ b.groups_count }}</div><small class="text-muted" style="font-size:0.72rem">مجموعة</small></div>
+                    <div class="col-4"><div class="fw-bold text-warning">{{ b.rooms_count }}</div><small class="text-muted" style="font-size:0.72rem">قاعة</small></div>
+                </div>
+
+                <div class="d-flex gap-2 mt-auto no-print">
+                    <a href="/finance?branch_id={{ b.id }}" class="btn btn-sm btn-outline-primary flex-fill">
+                        <i class="fas fa-coins me-1"></i> المالية
+                    </a>
+                    <button type="button" class="btn btn-sm btn-outline-warning flex-fill" data-edit-branch='{{ {"id": b.id, "name": b.name, "address": b.address, "phone": b.phone, "manager_name": b.manager_name, "is_active": b.is_active}|tojson_ar }}'>
+                        <i class="fas fa-pen me-1"></i> تعديل
+                    </button>
+                    {% if b.id != 1 %}
+                    <form method="POST" action="/branches/delete" data-confirm="هل تريد حذف هذا الفرع؟">
+                        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                        <input type="hidden" name="id" value="{{ b.id }}">
+                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="modal fade" id="addBranchModal" tabindex="-1" aria-hidden="true" data-auto-modal="add">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">إضافة فرع جديد</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form method="POST" action="/branches/create">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <div class="modal-body">
+                    <div class="mb-3"><label class="form-label">اسم الفرع *</label><input type="text" name="name" class="form-control" required></div>
+                    <div class="mb-3"><label class="form-label">العنوان</label><input type="text" name="address" class="form-control"></div>
+                    <div class="row g-2">
+                        <div class="col-6"><label class="form-label">هاتف الفرع</label><input type="text" name="phone" class="form-control"></div>
+                        <div class="col-6"><label class="form-label">مسؤول الفرع</label><input type="text" name="manager_name" class="form-control"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary">إضافة</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editBranchModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">تعديل بيانات الفرع</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form method="POST" action="/branches/update">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <input type="hidden" name="id" id="edit_branch_id">
+                <div class="modal-body">
+                    <div class="mb-3"><label class="form-label">اسم الفرع *</label><input type="text" name="name" id="edit_branch_name" class="form-control" required></div>
+                    <div class="mb-3"><label class="form-label">العنوان</label><input type="text" name="address" id="edit_branch_address" class="form-control"></div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6"><label class="form-label">هاتف الفرع</label><input type="text" name="phone" id="edit_branch_phone" class="form-control"></div>
+                        <div class="col-6"><label class="form-label">مسؤول الفرع</label><input type="text" name="manager_name" id="edit_branch_manager" class="form-control"></div>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" name="is_active" value="1" id="edit_branch_active">
+                        <label class="form-check-label small fw-bold" for="edit_branch_active">فرع نشط</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-accent">حفظ</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+
+# Environment & Local Database
+.env
+data/*.db
+data/*.db-wal
+data/*.db-shm
+static/uploads/*
+!static/uploads/.gitkeep
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/

@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h5>إدارة المستخدمين ومصفوفة الصلاحيات</h5>
+        <small>{{ users|length }} حساب مسجل — يدعم قوالب الأدوار الجاهزة والتحكم التفصيلي بكل وحدة</small>
+    </div>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addUserModal">
+        <i class="fas fa-user-plus me-1"></i> مستخدم جديد
+    </button>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table dt-table">
+                <thead><tr><th>الاسم</th><th>اسم المستخدم</th><th>البريد</th><th>الدور</th><th>الفرع</th><th>الصلاحيات</th><th>2FA</th><th>الحالة</th><th>الإجراءات</th></tr></thead>
+                <tbody>
+                {% for u in users %}
+                    <tr>
+                        <td class="fw-bold">{{ u.full_name }}</td>
+                        <td><code>{{ u.username }}</code></td>
+                        <td class="small">{{ u.email }}</td>
+                        <td><span class="badge badge-soft-primary">{{ presets[u.role].label if u.role in presets else u.role }}</span></td>
+                        <td>{{ u.branch_name or 'كل الفروع' }}</td>
+                        <td><span class="badge badge-soft-navy">{{ u.permissions|length }} صلاحية</span></td>
+                        <td><span class="badge {{ 'badge-soft-success' if u.totp_enabled else 'badge-soft-warning' }}">{{ 'مفعّل' if u.totp_enabled else 'معطل' }}</span></td>
+                        <td><span class="badge {{ 'badge-soft-success' if u.is_active else 'badge-soft-danger' }}">{{ 'نشط' if u.is_active else 'موقوف' }}</span></td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <button type="button" class="btn btn-sm btn-outline-warning" data-edit-user='{{ {"id": u.id, "full_name": u.full_name, "username": u.username, "email": u.email, "role": u.role, "branch_id": u.branch_id, "is_active": u.is_active, "permissions": u.permissions}|tojson_ar }}'><i class="fas fa-pen"></i></button>
+                                {% if u.id != 1 %}
+                                <form method="POST" action="/users/delete" data-confirm="هل تريد حذف المستخدم {{ u.username }}؟">
+                                    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                                    <input type="hidden" name="id" value="{{ u.id }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- إضافة مستخدم -->
+<div class="modal fade" id="addUserModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">إنشاء مستخدم جديد</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form method="POST" action="/users/create">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <div class="modal-body">
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-4"><label class="form-label">الاسم الكامل *</label><input type="text" name="full_name" class="form-control" required></div>
+                        <div class="col-md-4"><label class="form-label">اسم المستخدم *</label><input type="text" name="username" class="form-control" required></div>
+                        <div class="col-md-4"><label class="form-label">البريد *</label><input type="email" name="email" class="form-control" required></div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-4"><label class="form-label">كلمة المرور *</label><input type="password" name="password" class="form-control" required></div>
+                        <div class="col-md-4">
+                            <label class="form-label">قالب الدور الجاهز</label>
+                            <select name="role" class="form-select" data-preset-select="addUserPerms">
+                                <option value="custom">مخصص</option>
+                                {% for k, p in presets.items() %}<option value="{{ k }}">{{ p.label }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4"><label class="form-label">الفرع</label><select name="branch_id" class="form-select"><option value="">كل الفروع</option>{% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label class="form-label mb-0">مصفوفة الصلاحيات</label>
+                        <div class="d-flex gap-1">
+                            <button type="button" class="btn btn-sm btn-outline-primary" data-perm-toggle-all="addUserPerms" data-state="all">تحديد الكل</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-perm-toggle-all="addUserPerms" data-state="none">إلغاء الكل</button>
+                        </div>
+                    </div>
+                    <div id="addUserPerms" class="border rounded-3 p-2" style="max-height:240px;overflow:auto">
+                        <table class="table table-sm perm-matrix-table mb-0">
+                            <tbody>
+                            {% for mod, label, actions in perm_modules %}
+                            <tr>
+                                <td class="fw-bold">{{ label }}</td>
+                                <td>
+                                    <div class="d-flex flex-wrap gap-3">
+                                    {% for act in actions %}
+                                        <label class="form-check-label small"><input type="checkbox" class="form-check-input me-1" name="permissions[]" value="{{ mod }}.{{ act }}">{{ 'عرض' if act == 'view' else ('إضافة' if act == 'create' else ('تعديل' if act == 'edit' else 'حذف')) }}</label>
+                                    {% endfor %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button><button type="submit" class="btn btn-primary">إنشاء الحساب</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- تعديل مستخدم -->
+<div class="modal fade" id="editUserModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">تعديل المستخدم والصلاحيات</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form method="POST" action="/users/update">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <input type="hidden" name="id" id="edit_uid">
+                <div class="modal-body">
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-4"><label class="form-label">الاسم</label><input type="text" name="full_name" id="edit_ufullname" class="form-control" required></div>
+                        <div class="col-md-4"><label class="form-label">اسم المستخدم</label><input type="text" name="username" id="edit_uusername" class="form-control" required></div>
+                        <div class="col-md-4"><label class="form-label">البريد</label><input type="email" name="email" id="edit_uemail" class="form-control" required></div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-4"><label class="form-label">كلمة مرور جديدة (اختياري)</label><input type="password" name="password" id="edit_upassword" class="form-control"></div>
+                        <div class="col-md-4">
+                            <label class="form-label">الدور</label>
+                            <select name="role" id="edit_urole" class="form-select" data-preset-select="editUserPerms">
+                                <option value="custom">مخصص</option>
+                                {% for k, p in presets.items() %}<option value="{{ k }}">{{ p.label }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4"><label class="form-label">الفرع</label><select name="branch_id" id="edit_ubranch" class="form-select"><option value="">كل الفروع</option>{% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></div>
+                    </div>
+                    <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" name="is_active" value="1" id="edit_uactive"><label class="form-check-label small fw-bold" for="edit_uactive">حساب نشط</label></div>
+                    <div id="editUserPerms" class="border rounded-3 p-2" style="max-height:220px;overflow:auto">
+                        <table class="table table-sm perm-matrix-table mb-0">
+                            <tbody>
+                            {% for mod, label, actions in perm_modules %}
+                            <tr>
+                                <td class="fw-bold">{{ label }}</td>
+                                <td>
+                                    <div class="d-flex flex-wrap gap-3">
+                                    {% for act in actions %}
+                                        <label class="form-check-label small"><input type="checkbox" class="form-check-input me-1" name="permissions[]" value="{{ mod }}.{{ act }}">{{ 'عرض' if act == 'view' else ('إضافة' if act == 'create' else ('تعديل' if act == 'edit' else 'حذف')) }}</label>
+                                    {% endfor %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button><button type="submit" class="btn btn-accent">حفظ التعديلات</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+<script type="application/json" id="permissionPresetsJson">{{ presets_json|safe }}</script>
+{% endblock %}

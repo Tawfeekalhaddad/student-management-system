@@ -21,6 +21,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from db import (
     DAYS_AR,
+    LOGIN_BG_STYLES,
     THEME_PRESETS,
     generate_group_student_code,
     get_db,
@@ -247,6 +248,7 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
         finally:
             con_s.close()
         preset = THEME_PRESETS.get(site.get("theme_preset", "biology"), THEME_PRESETS["biology"])
+        bg_cfg = LOGIN_BG_STYLES.get(site.get("login_bg_style", "gradient"), LOGIN_BG_STYLES["gradient"])
         ctx.update(
             {
                 "user": user,
@@ -260,6 +262,7 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
                 "days_ar": DAYS_AR,
                 "site": site,
                 "theme_vars": preset["vars"],
+                "login_bg_css": bg_cfg["css"],
             }
         )
         html_out = tpl.render(**ctx).encode("utf-8")
@@ -560,6 +563,9 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
                 self._flash("anon", "danger", "المجموعة المختارة غير موجودة، اختر مجموعة صحيحة.")
                 return self._redirect("/login")
             p_phone = self._get_field(fields, "parent_phone")
+            if site_cfg.get("require_parent_phone", "1") == "1" and not p_phone:
+                self._flash("anon", "danger", "رقم هاتف ولي الأمر إجباري لإتمام تسجيل الطالب.")
+                return self._redirect("/login")
             serial = generate_group_student_code(con, gid)
             cur_s = con.execute(
                 """INSERT INTO students (serial_number, name, phone, parent_phone, group_id, branch_id, billing_type)
@@ -2065,6 +2071,7 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
             stats=stats,
             all_users=all_users,
             theme_presets=THEME_PRESETS,
+            login_bg_styles=LOGIN_BG_STYLES,
         )
 
     def _post_site_admin_unlock(self, con, sess, user, fields):
@@ -2103,6 +2110,17 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
                 "theme_preset": self._get_field(fields, "theme_preset") if self._get_field(fields, "theme_preset") in THEME_PRESETS else "biology",
                 "logo_icon": self._get_field(fields, "logo_icon") or "fa-dna",
                 "announcement": self._get_field(fields, "announcement"),
+            }
+        elif section == "login_page":
+            updates = {
+                "login_title": self._get_field(fields, "login_title") or "الأحياء والعلوم المتكاملة",
+                "login_subtitle": self._get_field(fields, "login_subtitle"),
+                "login_btn_text": self._get_field(fields, "login_btn_text") or "دخول للمنصة",
+                "login_footer_note": self._get_field(fields, "login_footer_note"),
+                "reg_notice_text": self._get_field(fields, "reg_notice_text"),
+                "login_bg_style": self._get_field(fields, "login_bg_style") if self._get_field(fields, "login_bg_style") in LOGIN_BG_STYLES else "gradient",
+                "show_register_tab": "1" if self._get_field(fields, "show_register_tab") == "1" else "0",
+                "require_parent_phone": "1" if self._get_field(fields, "require_parent_phone") == "1" else "0",
             }
         elif section == "rules":
             updates = {

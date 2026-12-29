@@ -17,7 +17,14 @@
     const DEFAULT_SETTINGS = {
         site_name: 'الأحياء والعلوم المتكاملة',
         teacher_name: 'الأستاذة نجوان',
+        login_title: 'الأحياء والعلوم المتكاملة',
         login_subtitle: 'منصة الأستاذة نجوان — بوابة الإدارة والمعلمين والطلاب وأولياء الأمور',
+        login_btn_text: 'دخول للمنصة',
+        login_footer_note: 'بيانات الدخول الخاصة بالمعلمين والإدارة تُسلّم مباشرة من إدارة المنصة.',
+        reg_notice_text: 'التسجيل متاح للطلاب وأولياء الأمور فقط — يختار الطالب مجموعته ليصدر له النظام كوداً تلقائياً، ويستخدم ولي الأمر كود الطالب للربط بالحضور والدرجات.',
+        login_bg_style: 'gradient',
+        show_register_tab: true,
+        require_parent_phone: true,
         contact_phone: '01012345678',
         contact_address: 'مدينة نصر — المهندسين',
         logo_icon: 'fa-dna',
@@ -29,6 +36,13 @@
         allow_parent_reg: true,
         require_student_code: true,
         maintenance_mode: false,
+    };
+
+    const LOGIN_BG_STYLES = {
+        gradient: { label: 'تدرّج ألوان الثيم (الافتراضي)', css: 'linear-gradient(135deg, var(--navy-950) 0%, var(--navy-800) 55%, var(--navy-600) 100%)' },
+        dark_bio: { label: 'داكن احترافي (ليلي عميق)', css: 'radial-gradient(circle at top right, var(--navy-800), #04110c 72%)' },
+        clean_light: { label: 'فاتح ناعم وبسيط', css: 'linear-gradient(160deg, var(--bg-canvas) 0%, #e4f2eb 100%)' },
+        emerald_mesh: { label: 'تدرّج زمردي مشرق', css: 'linear-gradient(125deg, var(--navy-900) 0%, var(--navy-700) 50%, var(--accent-dark) 100%)' },
     };
 
     const THEME_PRESETS = {
@@ -316,9 +330,49 @@
         const lTitle = document.getElementById('loginBrandTitle');
         const sTitle = document.getElementById('sidebarBrandTitle');
         const lSub = document.getElementById('loginBrandSubtitle');
-        if (lTitle) lTitle.textContent = s.site_name;
+        if (lTitle) lTitle.textContent = s.login_title || s.site_name;
         if (sTitle) sTitle.textContent = s.site_name;
         if (lSub) lSub.textContent = s.login_subtitle;
+
+        const lv = document.getElementById('loginView');
+        const bgStyle = LOGIN_BG_STYLES[s.login_bg_style] || LOGIN_BG_STYLES.gradient;
+        if (lv) lv.style.background = bgStyle.css;
+
+        const btnLbl = document.getElementById('loginBtnLabel');
+        if (btnLbl) btnLbl.textContent = s.login_btn_text || 'دخول للمنصة';
+
+        const footWrap = document.getElementById('loginFooterNoteWrap');
+        const footTxt = document.getElementById('loginFooterNoteText');
+        if (footWrap && footTxt) {
+            if (s.login_footer_note && s.login_footer_note.trim()) {
+                footTxt.textContent = s.login_footer_note;
+                footWrap.classList.remove('d-none');
+            } else {
+                footWrap.classList.add('d-none');
+            }
+        }
+
+        const regNotice = document.getElementById('regNoticeText');
+        if (regNotice) regNotice.textContent = s.reg_notice_text || DEFAULT_SETTINGS.reg_notice_text;
+
+        const tabsBar = document.getElementById('authTabsBar');
+        const regPaneEl = document.getElementById('registerPane');
+        const loginPaneEl = document.getElementById('loginPane');
+        if (tabsBar) {
+            const showReg = s.show_register_tab !== false;
+            tabsBar.classList.toggle('d-none', !showReg);
+            if (!showReg && regPaneEl && loginPaneEl) {
+                regPaneEl.classList.add('d-none');
+                loginPaneEl.classList.remove('d-none');
+            }
+        }
+
+        const ppLbl = document.getElementById('regParentPhoneLabel');
+        const ppInp = document.getElementById('regParentPhone');
+        const isStuChecked = document.querySelector('input[name="reg_role"][value="student"]')?.checked !== false;
+        const reqPP = s.require_parent_phone !== false;
+        if (ppLbl) ppLbl.textContent = reqPP ? 'هاتف ولي الأمر (إجباري) *' : 'هاتف ولي الأمر (اختياري)';
+        if (ppInp) ppInp.required = isStuChecked && reqPP;
 
         const lAnn = document.getElementById('loginAnnouncement');
         const barAnn = document.getElementById('siteAnnouncementBar');
@@ -1608,6 +1662,23 @@
                 showToast('success', 'تم حفظ وتطبيق الهوية والألوان فوراً');
                 render();
             });
+            document.getElementById('spaSiteLoginForm')?.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const fd = new FormData(e.target);
+                const s = getSettings();
+                s.login_title = String(fd.get('login_title') || s.site_name).trim();
+                s.login_subtitle = String(fd.get('login_subtitle') || '').trim();
+                s.login_btn_text = String(fd.get('login_btn_text') || 'دخول للمنصة').trim();
+                s.login_footer_note = String(fd.get('login_footer_note') || '').trim();
+                s.reg_notice_text = String(fd.get('reg_notice_text') || '').trim();
+                s.login_bg_style = String(fd.get('login_bg_style') || 'gradient');
+                s.show_register_tab = fd.get('show_register_tab') === '1';
+                s.require_parent_phone = fd.get('require_parent_phone') === '1';
+                addLog('site_login_updated', 'تحديث إعدادات وتصميم صفحة تسجيل الدخول من لوحة إدارة الموقع');
+                saveDB();
+                showToast('success', 'تم حفظ وتطبيق تعديلات صفحة تسجيل الدخول');
+                render();
+            });
             document.getElementById('spaSiteRulesForm')?.addEventListener('submit', (e) => {
                 e.preventDefault();
                 const fd = new FormData(e.target);
@@ -1923,6 +1994,7 @@
 
         <ul class="nav nav-tabs mb-3" role="tablist">
             <li class="nav-item"><button class="nav-link active fw-bold" data-bs-toggle="tab" data-bs-target="#spaTabIdentity" type="button"><i class="fas fa-palette me-1"></i> الهوية والألوان والإعلانات</button></li>
+            <li class="nav-item"><button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#spaTabLoginPage" type="button"><i class="fas fa-right-to-bracket me-1"></i> صفحة تسجيل الدخول</button></li>
             <li class="nav-item"><button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#spaTabRules" type="button"><i class="fas fa-gears me-1"></i> قواعد التسجيل والنظام</button></li>
             <li class="nav-item"><button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#spaTabAccounts" type="button"><i class="fas fa-key me-1"></i> الحسابات وكلمات المرور (${DB.users.length})</button></li>
             <li class="nav-item"><button class="nav-link fw-bold text-danger" data-bs-toggle="tab" data-bs-target="#spaTabDanger" type="button"><i class="fas fa-database me-1"></i> النسخ الاحتياطي والتصفير</button></li>
@@ -1947,6 +2019,34 @@
                             <div class="col-md-12"><label class="form-label fw-bold">شريط إعلان عام أعلى المنصة (اتركه فارغاً لإخفائه)</label><input type="text" name="announcement" class="form-control" value="${esc(s.announcement)}" placeholder="مثال: موعد الامتحان الشهري يوم الخميس الساعة 5 مساءً"></div>
                         </div>
                         <div class="mt-4"><button type="submit" class="btn btn-primary fw-bold px-4"><i class="fas fa-floppy-disk me-1"></i> حفظ وتطبيق التعديلات فوراً</button></div>
+                    </form>
+                </div></div>
+            </div>
+
+            <div class="tab-pane fade" id="spaTabLoginPage">
+                <div class="card"><div class="card-body">
+                    <form id="spaSiteLoginForm">
+                        <div class="row g-3">
+                            <div class="col-md-6"><label class="form-label fw-bold">عنوان بطاقة تسجيل الدخول *</label><input type="text" name="login_title" class="form-control" value="${esc(s.login_title || s.site_name)}" required></div>
+                            <div class="col-md-6"><label class="form-label fw-bold">نص زر الدخول *</label><input type="text" name="login_btn_text" class="form-control" value="${esc(s.login_btn_text || 'دخول للمنصة')}" required></div>
+                            <div class="col-md-12"><label class="form-label fw-bold">الوصف الترحيبي أسفل العنوان</label><input type="text" name="login_subtitle" class="form-control" value="${esc(s.login_subtitle)}"></div>
+                            <div class="col-md-6"><label class="form-label fw-bold">خلفية صفحة تسجيل الدخول</label>
+                                <select name="login_bg_style" class="form-select">${Object.entries(LOGIN_BG_STYLES).map(([k, v]) => `<option value="${k}" ${s.login_bg_style === k ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select>
+                            </div>
+                            <div class="col-md-6"><label class="form-label fw-bold">الملاحظة السفلية في صفحة الدخول</label><input type="text" name="login_footer_note" class="form-control" value="${esc(s.login_footer_note || '')}" placeholder="اتركه فارغاً لإخفائه"></div>
+                            <div class="col-md-12"><label class="form-label fw-bold">رسالة التوجيه في تبويب «حساب جديد»</label><textarea name="reg_notice_text" class="form-control" rows="2">${esc(s.reg_notice_text || '')}</textarea></div>
+                            <div class="col-md-6"><div class="form-check form-switch p-3 border rounded-3 bg-light">
+                                <input class="form-check-input ms-0 me-2" type="checkbox" id="spaSwShowReg" name="show_register_tab" value="1" ${s.show_register_tab !== false ? 'checked' : ''}>
+                                <label class="form-check-label fw-bold" for="spaSwShowReg">إظهار تبويب «حساب جديد» في صفحة تسجيل الدخول</label>
+                                <div class="small text-muted">عند الإيقاف يظهر نموذج تسجيل الدخول فقط.</div>
+                            </div></div>
+                            <div class="col-md-6"><div class="form-check form-switch p-3 border rounded-3 bg-light">
+                                <input class="form-check-input ms-0 me-2" type="checkbox" id="spaSwReqPP" name="require_parent_phone" value="1" ${s.require_parent_phone !== false ? 'checked' : ''}>
+                                <label class="form-check-label fw-bold" for="spaSwReqPP">جعل «هاتف ولي الأمر» إجبارياً عند تسجيل الطالب</label>
+                                <div class="small text-muted">لا يُسمح للطالب بإنشاء الحساب بدون رقم هاتف ولي أمره.</div>
+                            </div></div>
+                        </div>
+                        <div class="mt-4"><button type="submit" class="btn btn-primary fw-bold px-4"><i class="fas fa-floppy-disk me-1"></i> حفظ تعديلات صفحة تسجيل الدخول</button></div>
                     </form>
                 </div></div>
             </div>
@@ -2205,10 +2305,12 @@
                 const parWrap = document.getElementById('regParentCodeWrap');
                 const parCode = document.getElementById('regMandatoryCode');
                 const pPhoneWrap = document.getElementById('regParentPhoneWrap');
+                const pPhoneInp = document.getElementById('regParentPhone');
                 if (grpWrap) grpWrap.classList.toggle('d-none', isParent);
                 if (pPhoneWrap) pPhoneWrap.classList.toggle('d-none', isParent);
                 if (parWrap) parWrap.classList.toggle('d-none', !isParent);
                 if (grpSel) grpSel.required = !isParent;
+                if (pPhoneInp) pPhoneInp.required = (!isParent && getSettings().require_parent_phone !== false);
                 if (parCode) parCode.required = isParent;
             });
         });
@@ -2253,6 +2355,9 @@
                 const grp = byId(DB.groups, gid);
                 if (!grp) return showAuthAlert('danger', 'اختيار المجموعة إجباري لإنشاء حساب الطالب.');
                 const parentPhone = (document.getElementById('regParentPhone')?.value || '').trim();
+                if (cfg.require_parent_phone !== false && !parentPhone) {
+                    return showAuthAlert('danger', 'رقم هاتف ولي الأمر إجباري لإتمام تسجيل الطالب.');
+                }
                 const serial = generateGroupStudentCode(grp.id);
                 const stuId = nextId(DB.students);
                 DB.students.unshift({

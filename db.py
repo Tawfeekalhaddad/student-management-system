@@ -272,7 +272,14 @@ def init_db():
 DEFAULT_SITE_SETTINGS = {
     "site_name": "الأحياء والعلوم المتكاملة",
     "teacher_name": "الأستاذة نجوان",
+    "login_title": "الأحياء والعلوم المتكاملة",
     "login_subtitle": "منصة الأستاذة نجوان — بوابة الإدارة والمعلمين والطلاب وأولياء الأمور",
+    "login_btn_text": "دخول للمنصة",
+    "login_footer_note": "بيانات الدخول الخاصة بالمعلمين والإدارة تُسلّم مباشرة من إدارة المنصة.",
+    "reg_notice_text": "التسجيل متاح للطلاب وأولياء الأمور فقط — يختار الطالب مجموعته ليصدر النظام له كوداً تلقائياً بالداخل، ويستخدم ولي الأمر كود الطالب للربط بالحضور والدرجات.",
+    "login_bg_style": "gradient",
+    "show_register_tab": "1",
+    "require_parent_phone": "1",
     "contact_phone": "01012345678",
     "contact_address": "مدينة نصر — المهندسين",
     "logo_icon": "fa-dna",
@@ -284,6 +291,13 @@ DEFAULT_SITE_SETTINGS = {
     "allow_parent_reg": "1",
     "require_student_code": "1",
     "maintenance_mode": "0",
+}
+
+LOGIN_BG_STYLES = {
+    "gradient": {"label": "تدرّج ألوان الثيم (الافتراضي)", "css": "linear-gradient(135deg, var(--navy-950) 0%, var(--navy-800) 55%, var(--navy-600) 100%)"},
+    "dark_bio": {"label": "داكن احترافي (ليلي عميق)", "css": "radial-gradient(circle at top right, var(--navy-800), #04110c 72%)"},
+    "clean_light": {"label": "فاتح ناعم وبسيط", "css": "linear-gradient(160deg, var(--bg-canvas) 0%, #e4f2eb 100%)"},
+    "emerald_mesh": {"label": "تدرّج زمردي مشرق", "css": "linear-gradient(125deg, var(--navy-900) 0%, var(--navy-700) 50%, var(--accent-dark) 100%)"},
 }
 
 THEME_PRESETS = {

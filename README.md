@@ -27,10 +27,11 @@ python3 app.py
 ## النشر المجاني المباشر من GitHub
 
 ### الطريقة 1: Render (مجاني بضغطة زر عبر `render.yaml`)
-1. ارفع هذا المشروع إلى حسابك على **GitHub**.
-2. افتح [Render Dashboard](https://dashboard.render.com) → **New +** → **Blueprint** (أو **Web Service**).
-3. اختر هذا المستودع من GitHub — سيقرأ ملف `render.yaml` و `Dockerfile` تلقائياً وينشر التطبيق على رابط `https://...onrender.com` مجاناً!
-4. لتغيير كود التجاوز في الإنتاج، عدّل المتغير `OVERRIDE_CODE` من إعدادات **Environment** في Render.
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Tawfeekalhaddad/student-management-system)
+
+1. اضغط على زر **Deploy to Render** بالأعلى (أو افتح [Render Dashboard](https://dashboard.render.com) → **New +** → **Blueprint**).
+2. اختر مستودع `Tawfeekalhaddad/student-management-system` — سيقرأ ملف `render.yaml` و `Dockerfile` تلقائياً وينشر التطبيق على رابط `https://...onrender.com` مجاناً!
+3. لتغيير كود التجاوز في الإنتاج، عدّل المتغير `OVERRIDE_CODE` من إعدادات **Environment** في Render.
 
 ### الطريقة 2: Koyeb (مجاني + Docker)
 1. افتح [Koyeb](https://app.koyeb.com) → **Create Service** → **GitHub**.

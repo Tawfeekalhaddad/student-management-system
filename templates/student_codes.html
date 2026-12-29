@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h5><i class="fas fa-id-badge text-success me-1"></i> إصدار وإدارة أكواد الطلاب حسب المجموعة</h5>
+        <small>اختر المجموعة المسجّلة لإصدار كود تلقائي فريد للطالب يُستخدم إجبارياً عند إنشاء حساب الطالب وحساب ولي الأمر</small>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/groups" class="btn btn-outline-primary btn-sm"><i class="fas fa-users me-1"></i> إدارة المجموعات</a>
+    </div>
+</div>
+
+{% if new_code %}
+<div class="alert alert-success d-flex flex-wrap align-items-center justify-content-between gap-2 rounded-3 mb-3">
+    <div>
+        <i class="fas fa-circle-check me-1"></i>
+        تم تسجيل الطالب <strong>{{ new_name }}</strong> وإصدار الكود التلقائي:
+        <span class="badge bg-success fs-6 px-3 py-2 ms-1" id="justGeneratedCode">{{ new_code }}</span>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn btn-sm btn-success" data-copy-code="{{ new_code }}">
+            <i class="fas fa-copy me-1"></i> نسخ الكود
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-dark" data-barcode-code="{{ new_code }}" data-barcode-label="{{ new_name }}" data-barcode-sub="{{ new_group }}">
+            <i class="fas fa-barcode me-1"></i> الباركود
+        </button>
+    </div>
+</div>
+{% endif %}
+
+{% if has_perm('student_codes.create') %}
+<div class="card mb-4">
+    <div class="card-header bg-white fw-bold d-flex align-items-center justify-content-between">
+        <span><i class="fas fa-wand-magic-sparkles text-success me-1"></i> تسجيل طالب وإصدار كود تلقائي حسب المجموعة</span>
+        <span class="badge badge-soft-primary">{{ groups|length }} مجموعة متاحة</span>
+    </div>
+    <div class="card-body">
+        {% if groups %}
+        <form method="POST" action="/student-codes/generate" class="row g-3 align-items-end">
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+            <div class="col-md-4">
+                <label class="form-label fw-bold">المجموعة *</label>
+                <select name="group_id" class="form-select" required>
+                    {% for g in groups %}
+                    <option value="{{ g.id }}" {{ 'selected' if group_filter == (g.id|string) else '' }}>
+                        [{{ g.code_prefix or ('G' ~ g.id) }}] {{ g.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-bold">اسم الطالب الكامل *</label>
+                <input type="text" name="name" class="form-control" placeholder="أدخل اسم الطالب" required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">هاتف الطالب</label>
+                <input type="text" name="phone" class="form-control" placeholder="010...">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">هاتف ولي الأمر</label>
+                <input type="text" name="parent_phone" class="form-control" placeholder="010...">
+            </div>
+            <div class="col-md-1 d-grid">
+                <button type="submit" class="btn btn-primary fw-bold"><i class="fas fa-bolt"></i> إصدار</button>
+            </div>
+        </form>
+        {% else %}
+        <div class="alert alert-warning mb-0">
+            لا توجد مجموعات مضافة بعد. أضف مجموعة من صفحة <a href="/groups" class="fw-bold">المجموعات</a> أولاً لإصدار أكواد الطلاب تلقائياً.
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="card-header bg-white d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <span class="fw-bold"><i class="fas fa-list-check text-success me-1"></i> سجل أكواد الطلاب وحالة تفعيل الحسابات ({{ students|length }})</span>
+        <form method="GET" action="/student-codes" class="d-flex gap-2">
+            <select name="group_id" class="form-select form-select-sm" data-auto-submit="true">
+                <option value="">كل المجموعات</option>
+                {% for g in groups %}
+                <option value="{{ g.id }}" {{ 'selected' if group_filter == (g.id|string) else '' }}>
+                    [{{ g.code_prefix or ('G' ~ g.id) }}] {{ g.name }}
+                </option>
+                {% endfor %}
+            </select>
+        </form>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle dt-table">
+                <thead>
+                    <tr>
+                        <th>كود الطالب</th>
+                        <th>اسم الطالب</th>
+                        <th>المجموعة</th>
+                        <th>هاتف ولي الأمر</th>
+                        <th>حساب الطالب</th>
+                        <th>حساب ولي الأمر</th>
+                        <th>إجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in students %}
+                    <tr>
+                        <td><code class="fw-bold fs-6 text-success">{{ s.serial_number }}</code></td>
+                        <td class="fw-bold">{{ s.name }}</td>
+                        <td>
+                            <span class="badge bg-success-subtle text-success border border-success-subtle me-1">{{ s.group_prefix or '-' }}</span>
+                            {{ s.group_name or 'غير محدد' }}
+                        </td>
+                        <td>{{ s.parent_phone or '-' }}</td>
+                        <td>
+                            {% if s.student_account_active %}
+                            <span class="badge bg-success"><i class="fas fa-check me-1"></i> مفعّل</span>
+                            {% else %}
+                            <span class="badge bg-secondary-subtle text-secondary">بانتظار التسجيل</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if s.parent_account_linked %}
+                            <span class="badge bg-primary"><i class="fas fa-link me-1"></i> مربوط</span>
+                            {% else %}
+                            <span class="badge bg-warning-subtle text-dark">لم يسجل بعد</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <button type="button" class="btn btn-sm btn-outline-success" data-copy-code="{{ s.serial_number }}" title="نسخ الكود">
+                                    <i class="fas fa-copy"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-dark" data-barcode-code="{{ s.serial_number }}" data-barcode-label="{{ s.name }}" data-barcode-sub="{{ s.group_name or '' }}" title="عرض الباركود">
+                                    <i class="fas fa-barcode"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-copy-code]');
+    if (!btn) return;
+    var code = btn.getAttribute('data-copy-code') || '';
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).catch(function () {});
+    }
+    var orig = btn.innerHTML;
+    btn.innerHTML = '<i class="fas fa-check"></i>';
+    setTimeout(function () { btn.innerHTML = orig; }, 1200);
+});
+</script>
+{% endblock %}

@@ -42,29 +42,23 @@
         <form method="POST" action="/login">
             <div class="mb-3">
                 <label class="form-label" for="identifier">البريد الإلكتروني أو اسم المستخدم أو كود الطالب</label>
-                <input type="text" id="identifier" name="identifier" class="form-control" placeholder="admin@nagwan.edu" required autofocus>
+                <input type="text" id="identifier" name="identifier" class="form-control" placeholder="أدخل البريد الإلكتروني أو الكود" autocomplete="username" required autofocus>
             </div>
             <div class="mb-3">
                 <label class="form-label" for="password">كلمة المرور</label>
-                <input type="password" id="password" name="password" class="form-control" placeholder="••••••••" required>
+                <input type="password" id="password" name="password" class="form-control" placeholder="••••••••" autocomplete="current-password" required>
             </div>
             <button type="submit" class="btn btn-primary w-100 py-2"><i class="fas fa-right-to-bracket me-1"></i> دخول للمنصة</button>
         </form>
-        <div class="demo-box">
-            <div class="small fw-bold mb-2" style="color:var(--navy-900)"><i class="fas fa-bolt text-success me-1"></i> تجربة سريعة لكل صلاحية:</div>
-            <div class="d-flex flex-wrap gap-1 mb-2">
-                <button type="button" class="btn btn-sm btn-primary py-1 px-2" data-fill-demo-email="admin@nagwan.edu" data-fill-demo-pass="admin123">المسؤول</button>
-                <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2" data-fill-demo-email="sec@nagwan.edu" data-fill-demo-pass="sec123">السكرتير</button>
-                <button type="button" class="btn btn-sm btn-outline-success py-1 px-2" data-fill-demo-email="teacher@nagwan.edu" data-fill-demo-pass="teach123">المعلم</button>
-                <button type="button" class="btn btn-sm btn-outline-dark py-1 px-2" data-fill-demo-email="student@nagwan.edu" data-fill-demo-pass="stu123">الطالب</button>
-                <button type="button" class="btn btn-sm btn-accent py-1 px-2" data-fill-demo-email="parent@nagwan.edu" data-fill-demo-pass="par123">ولي الأمر</button>
-            </div>
-            <div class="small text-muted" style="font-size:0.74rem">حسابات الإدارة والسكرتارية والمعلمين تُنشأ من لوحة المسؤول فقط.</div>
+        <div class="text-center text-muted small mt-3" style="font-size:0.78rem">
+            <i class="fas fa-lock text-success me-1"></i> بيانات الدخول الخاصة بالمعلمين والإدارة تُسلّم مباشرة من إدارة المنصة.
         </div>
     </div>
 
     <div id="srvRegPane" class="d-none">
-        <div class="alert alert-success small py-2 mb-3">التسجيل الذاتي متاح <strong>للطلاب وأولياء الأمور فقط</strong> مع ربط تلقائي بالحضور والدرجات.</div>
+        <div class="alert alert-success small py-2 mb-3">
+            التسجيل متاح <strong>للطلاب وأولياء الأمور فقط</strong> — إدخال <strong>كود الطالب</strong> الصادر من المجموعة <strong>إجباري</strong> لإتمام التسجيل والربط التلقائي بالحضور والدرجات.
+        </div>
         <form method="POST" action="/register">
             <div class="mb-2">
                 <label class="form-label">نوع الحساب *</label>
@@ -73,21 +67,18 @@
                     <label class="btn btn-outline-success btn-sm flex-fill fw-bold"><input type="radio" name="role" value="parent" class="form-check-input me-1"> ولي أمر</label>
                 </div>
             </div>
+            <div class="mb-2">
+                <label class="form-label fw-bold" for="srvRegCode" id="srvRegCodeLabel">كود الطالب (إجباري) *</label>
+                <input type="text" id="srvRegCode" name="student_code" class="form-control fw-bold" placeholder="أدخل كود الطالب مثل G1-001" required>
+                <div class="form-text small" id="srvRegCodeHint">احصل على كود الطالب من إدارة المجموعة لتفعيل حسابك.</div>
+            </div>
             <div class="row g-2 mb-2">
                 <div class="col-6"><label class="form-label">الاسم الكامل *</label><input type="text" name="full_name" class="form-control" required></div>
                 <div class="col-6"><label class="form-label">البريد الإلكتروني *</label><input type="email" name="email" class="form-control" required></div>
             </div>
-            <div class="row g-2 mb-2">
+            <div class="row g-2 mb-3">
                 <div class="col-6"><label class="form-label">كلمة المرور *</label><input type="password" name="password" class="form-control" minlength="4" required></div>
                 <div class="col-6"><label class="form-label">رقم الهاتف *</label><input type="text" name="phone" class="form-control" required></div>
-            </div>
-            <div id="srvStuFields" class="row g-2 mb-3">
-                <div class="col-6"><label class="form-label">كود الطالب (إن وجد)</label><input type="text" name="student_code" class="form-control" placeholder="STU-1001"></div>
-                <div class="col-6"><label class="form-label">هاتف ولي الأمر</label><input type="text" name="parent_phone" class="form-control" placeholder="010..."></div>
-            </div>
-            <div id="srvParFields" class="mb-3 d-none">
-                <label class="form-label">ربط بالطالب (كود الطالب أو هاتف ولي الأمر المسجّل) *</label>
-                <input type="text" name="link_key" class="form-control" placeholder="STU-1001 أو 01010001101">
             </div>
             <button type="submit" class="btn btn-primary w-100 py-2"><i class="fas fa-user-check me-1"></i> إنشاء الحساب والدخول</button>
         </form>
@@ -109,8 +100,10 @@ document.getElementById('srvTabReg')?.addEventListener('click', function () {
 document.querySelectorAll('input[name="role"]').forEach(function (r) {
     r.addEventListener('change', function () {
         var isP = r.value === 'parent' && r.checked;
-        document.getElementById('srvStuFields').classList.toggle('d-none', isP);
-        document.getElementById('srvParFields').classList.toggle('d-none', !isP);
+        var lbl = document.getElementById('srvRegCodeLabel');
+        var hint = document.getElementById('srvRegCodeHint');
+        if (lbl) lbl.textContent = isP ? 'كود الطالب المرتبط (إجباري لولي الأمر) *' : 'كود الطالب (إجباري) *';
+        if (hint) hint.textContent = isP ? 'أدخل كود ابنك/ابنتك الصادر من المجموعة لربط حسابك بحضوره ودرجاته تلقائياً.' : 'احصل على كود الطالب من إدارة المجموعة لتفعيل حسابك.';
     });
 });
 </script>

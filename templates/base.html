@@ -47,11 +47,12 @@
         </a>
         {% endif %}
 
-        {% if has_perm('branches.view') or has_perm('groups.view') or has_perm('students.view') or has_perm('teachers.view') or has_perm('rooms.view') or has_perm('schedule.view') %}
+        {% if has_perm('branches.view') or has_perm('groups.view') or has_perm('students.view') or has_perm('student_codes.view') or has_perm('teachers.view') or has_perm('rooms.view') or has_perm('schedule.view') %}
         <div class="nav-section-label">إدارة المركز</div>
         {% if has_perm('branches.view') %}<a href="/branches" class="nav-link {{ 'active' if active_page == 'branches' else '' }}"><i class="fas fa-building"></i><span>الفروع والملخص</span></a>{% endif %}
         {% if has_perm('groups.view') %}<a href="/groups" class="nav-link {{ 'active' if active_page == 'groups' else '' }}"><i class="fas fa-users"></i><span>المجموعات</span></a>{% endif %}
         {% if has_perm('students.view') %}<a href="/students" class="nav-link {{ 'active' if active_page == 'students' else '' }}"><i class="fas fa-user-graduate"></i><span>الطلاب</span></a>{% endif %}
+        {% if has_perm('student_codes.view') %}<a href="/student-codes" class="nav-link {{ 'active' if active_page == 'student_codes' else '' }}"><i class="fas fa-id-badge"></i><span>أكواد الطلاب حسب المجموعة</span></a>{% endif %}
         {% if has_perm('teachers.view') %}<a href="/teachers" class="nav-link {{ 'active' if active_page == 'teachers' else '' }}"><i class="fas fa-chalkboard-user"></i><span>المدرسون</span></a>{% endif %}
         {% if has_perm('rooms.view') %}<a href="/rooms" class="nav-link {{ 'active' if active_page == 'rooms' else '' }}"><i class="fas fa-door-open"></i><span>القاعات</span></a>{% endif %}
         {% if has_perm('schedule.view') %}<a href="/schedule" class="nav-link {{ 'active' if active_page == 'schedule' else '' }}"><i class="fas fa-calendar-week"></i><span>الجدول الأسبوعي</span></a>{% endif %}

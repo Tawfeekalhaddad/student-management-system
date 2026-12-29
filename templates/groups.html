@@ -30,7 +30,10 @@
                         <h6 class="fw-bold mb-1 text-truncate">{{ g.name }}</h6>
                         <small class="text-muted d-block text-truncate">{{ g.description or 'بدون وصف' }}</small>
                     </div>
-                    <span class="badge badge-soft-primary flex-shrink-0">{{ g.students_count }} طالب</span>
+                    <div class="d-flex flex-column align-items-end gap-1 flex-shrink-0">
+                        <span class="badge badge-soft-primary">{{ g.students_count }} طالب</span>
+                        <span class="badge bg-success-subtle text-success border border-success-subtle">كود: {{ g.code_prefix or ('G' ~ g.id) }}</span>
+                    </div>
                 </div>
                 <div class="small text-muted mb-3">
                     <div><i class="fas fa-building me-1"></i> {{ g.branch_name or '-' }}</div>
@@ -60,7 +63,10 @@
             <form method="POST" action="/groups/create">
                 <input type="hidden" name="_csrf" value="{{ csrf_token }}">
                 <div class="modal-body">
-                    <div class="mb-3"><label class="form-label">اسم المجموعة *</label><input type="text" name="name" class="form-control" required></div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-8"><label class="form-label">اسم المجموعة *</label><input type="text" name="name" class="form-control" required></div>
+                        <div class="col-4"><label class="form-label">بادئة الكود</label><input type="text" name="code_prefix" class="form-control" placeholder="مثل G5" maxlength="10"></div>
+                    </div>
                     <div class="mb-3"><label class="form-label">الوصف / المواعيد</label><input type="text" name="description" class="form-control"></div>
                     <div class="row g-2 mb-3">
                         <div class="col-6"><label class="form-label">الفرع</label><select name="branch_id" class="form-select">{% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></div>
@@ -86,7 +92,10 @@
                 <input type="hidden" name="_csrf" value="{{ csrf_token }}">
                 <input type="hidden" name="id" id="edit_group_id">
                 <div class="modal-body">
-                    <div class="mb-3"><label class="form-label">اسم المجموعة *</label><input type="text" name="name" id="edit_group_name" class="form-control" required></div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-8"><label class="form-label">اسم المجموعة *</label><input type="text" name="name" id="edit_group_name" class="form-control" required></div>
+                        <div class="col-4"><label class="form-label">بادئة الكود</label><input type="text" name="code_prefix" id="edit_group_prefix" class="form-control" placeholder="مثل G1" maxlength="10"></div>
+                    </div>
                     <div class="mb-3"><label class="form-label">الوصف</label><input type="text" name="description" id="edit_group_desc" class="form-control"></div>
                     <div class="row g-2 mb-3">
                         <div class="col-6"><label class="form-label">الفرع</label><select name="branch_id" id="edit_group_branch" class="form-select">{% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></div>

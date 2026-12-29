@@ -19,7 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from db import DAYS_AR, get_db, init_db, log_security_event
+from db import DAYS_AR, generate_group_student_code, get_db, init_db, log_security_event
 from security import (
     ALL_PERMISSIONS,
     PERMISSION_MODULES,
@@ -300,6 +300,7 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
                 "/branches": "branches.view",
                 "/groups": "groups.view",
                 "/students": "students.view",
+                "/student-codes": "student_codes.view",
                 "/teachers": "teachers.view",
                 "/rooms": "rooms.view",
                 "/schedule": "schedule.view",
@@ -325,6 +326,8 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
                 return self._page_groups(con, sess, user, qs)
             if path == "/students":
                 return self._page_students(con, sess, user, qs)
+            if path == "/student-codes":
+                return self._page_student_codes(con, sess, user, qs)
             m = re.match(r"^/students/(\d+)/profile$", path)
             if m:
                 return self._api_student_profile(con, int(m.group(1)))
@@ -399,6 +402,7 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
                 "/students/create": lambda c, s, u, f: self._post_student_create(c, s, u, f, files),
                 "/students/update": lambda c, s, u, f: self._post_student_update(c, s, u, f, files),
                 "/students/delete": self._post_student_delete,
+                "/student-codes/generate": self._post_student_code_generate,
                 "/teachers/create": self._post_teacher_create,
                 "/teachers/update": self._post_teacher_update,
                 "/teachers/delete": self._post_teacher_delete,
@@ -498,24 +502,24 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
 
         if role == "student":
             code_inp = self._get_field(fields, "student_code").upper()
-            p_phone = self._get_field(fields, "parent_phone")
-            stu = con.execute("SELECT * FROM students WHERE upper(serial_number)=?", (code_inp,)).fetchone() if code_inp else None
+            if not code_inp:
+                self._flash("anon", "danger", "إدخال كود الطالب الصادر من المجموعة إجباري لإنشاء حساب الطالب.")
+                return self._redirect("/login")
+            stu = con.execute("SELECT * FROM students WHERE upper(serial_number)=?", (code_inp,)).fetchone()
             if not stu:
-                cnt = con.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM students").fetchone()[0]
-                serial = f"STU-{1000 + cnt}"
-                g_row = con.execute("SELECT id, branch_id FROM groups ORDER BY id LIMIT 1").fetchone()
-                b_row = con.execute("SELECT id FROM branches ORDER BY id LIMIT 1").fetchone()
-                cur = con.execute(
-                    "INSERT INTO students (serial_number, name, phone, parent_phone, group_id, branch_id) VALUES (?, ?, ?, ?, ?, ?)",
-                    (serial, full_name, phone, p_phone, g_row["id"] if g_row else None, g_row["branch_id"] if g_row else (b_row["id"] if b_row else None)),
-                )
-                stu_id = cur.lastrowid
-                username = serial
-            else:
-                stu_id = stu["id"]
-                username = stu["serial_number"]
-                if p_phone and not stu["parent_phone"]:
-                    con.execute("UPDATE students SET parent_phone=? WHERE id=?", (p_phone, stu_id))
+                self._flash("anon", "danger", "كود الطالب غير موجود! تأكد من الكود الصادر لك من إدارة المجموعة.")
+                return self._redirect("/login")
+            already_claimed = con.execute(
+                "SELECT 1 FROM users WHERE role='student' AND (student_id=? OR upper(username)=?)",
+                (stu["id"], stu["serial_number"].upper()),
+            ).fetchone()
+            if already_claimed:
+                self._flash("anon", "danger", "هذا الكود مرتبط بالفعل بحساب طالب مسجّل مسبقاً. سجّل الدخول مباشرة أو راجع الإدارة.")
+                return self._redirect("/login")
+            stu_id = stu["id"]
+            username = stu["serial_number"]
+            if phone and not stu["phone"]:
+                con.execute("UPDATE students SET phone=? WHERE id=?", (phone, stu_id))
             cur = con.execute(
                 """INSERT INTO users (full_name, username, email, password_hash, role, phone, student_id, permissions_json, is_active, twofa_dismissed)
                 VALUES (?, ?, ?, ?, 'student', ?, ?, ?, 1, 1)""",
@@ -527,24 +531,24 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
             con.commit()
             return self._redirect("/portal/student", [("Set-Cookie", f"ss_session={tok}; Path=/; Max-Age={86400*7}; HttpOnly; SameSite=Lax")])
 
-        link_key = self._get_field(fields, "link_key")
-        matched = con.execute(
-            "SELECT id, name FROM students WHERE upper(serial_number)=upper(?) OR (parent_phone != '' AND (parent_phone=? OR parent_phone=?))",
-            (link_key, link_key, phone),
-        ).fetchall()
-        if not matched:
-            self._flash("anon", "danger", "لم نجد طالباً مطابقاً لهذا الكود أو رقم هاتف ولي الأمر.")
+        code_inp = self._get_field(fields, "student_code").upper()
+        if not code_inp:
+            self._flash("anon", "danger", "إدخال كود الطالب إجباري لإنشاء حساب ولي الأمر.")
+            return self._redirect("/login")
+        stu = con.execute("SELECT id, name, serial_number FROM students WHERE upper(serial_number)=?", (code_inp,)).fetchone()
+        if not stu:
+            self._flash("anon", "danger", "لم نجد طالباً بهذا الكود! تأكد من كود الطالب الصادر من إدارة المجموعة.")
             return self._redirect("/login")
         base_u = email_val.split("@")[0]
         uname = base_u if not con.execute("SELECT 1 FROM users WHERE username=?", (base_u,)).fetchone() else f"{base_u}_{secrets.token_hex(2)}"
         cur = con.execute(
             """INSERT INTO users (full_name, username, email, password_hash, role, phone, linked_student_ids_json, permissions_json, is_active, twofa_dismissed)
             VALUES (?, ?, ?, ?, 'parent', ?, ?, ?, 1, 1)""",
-            (full_name, uname, email_val, hash_password(pwd), phone, json.dumps([r["id"] for r in matched]), json.dumps(PERMISSION_PRESETS["parent"]["permissions"])),
+            (full_name, uname, email_val, hash_password(pwd), phone, json.dumps([stu["id"]]), json.dumps(PERMISSION_PRESETS["parent"]["permissions"])),
         )
         uid = cur.lastrowid
         tok, _ = self._create_session(con, uid, pending_2fa=0)
-        log_security_event(con, {"id": uid, "username": uname}, "parent_registered", f"إنشاء حساب ولي أمر: {full_name}", self._client_ip())
+        log_security_event(con, {"id": uid, "username": uname}, "parent_registered", f"إنشاء حساب ولي أمر: {full_name} (طالب: {stu['serial_number']})", self._client_ip())
         con.commit()
         return self._redirect("/portal/parent", [("Set-Cookie", f"ss_session={tok}; Path=/; Max-Age={86400*7}; HttpOnly; SameSite=Lax")])
 
@@ -766,6 +770,87 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
             group_filter=group_filter,
             branch_filter=branch_filter,
         )
+
+    def _page_student_codes(self, con, sess, user, qs):
+        group_filter = qs.get("group_id", "")
+        groups = [dict(r) for r in con.execute("SELECT * FROM groups ORDER BY id ASC")]
+        sql = """
+            SELECT s.*, g.name AS group_name, COALESCE(NULLIF(g.code_prefix, ''), 'G' || g.id) AS group_prefix
+            FROM students s
+            LEFT JOIN groups g ON g.id=s.group_id
+            WHERE 1=1
+        """
+        params = []
+        if group_filter:
+            sql += " AND s.group_id=?"
+            params.append(int(group_filter))
+        sql += " ORDER BY s.id DESC"
+        students = [dict(r) for r in con.execute(sql, params)]
+        active_stu_ids = {
+            r["student_id"]
+            for r in con.execute("SELECT student_id FROM users WHERE role='student' AND student_id IS NOT NULL")
+        }
+        active_stu_usernames = {
+            (r["username"] or "").upper()
+            for r in con.execute("SELECT username FROM users WHERE role='student'")
+        }
+        linked_parent_ids = set()
+        for r in con.execute("SELECT linked_student_ids_json FROM users WHERE role='parent'"):
+            try:
+                for sid in json.loads(r["linked_student_ids_json"] or "[]"):
+                    linked_parent_ids.add(int(sid))
+            except Exception:
+                pass
+        for s in students:
+            s["student_account_active"] = (s["id"] in active_stu_ids) or ((s["serial_number"] or "").upper() in active_stu_usernames)
+            s["parent_account_linked"] = s["id"] in linked_parent_ids
+
+        self._render(
+            "student_codes.html",
+            sess,
+            user,
+            active_page="student_codes",
+            page_title="أكواد الطلاب حسب المجموعة",
+            groups=groups,
+            students=students,
+            group_filter=group_filter,
+            new_code=qs.get("new_code", ""),
+            new_name=qs.get("new_name", ""),
+            new_group=qs.get("new_group", ""),
+        )
+
+    def _post_student_code_generate(self, con, sess, user, fields):
+        if not user_has_perm(user, "student_codes.create"):
+            self._flash(sess["token"], "warning", "ليس لديك صلاحية إصدار أكواد طلاب.")
+            return self._redirect("/student-codes")
+        name = self._get_field(fields, "name")
+        gid_raw = self._get_field(fields, "group_id")
+        if not name or not gid_raw:
+            self._flash(sess["token"], "danger", "اختر المجموعة وأدخل اسم الطالب لإصدار الكود التلقائي.")
+            return self._redirect("/student-codes")
+        gid = int(gid_raw)
+        g_row = con.execute("SELECT * FROM groups WHERE id=?", (gid,)).fetchone()
+        if not g_row:
+            self._flash(sess["token"], "danger", "المجموعة المختارة غير موجودة.")
+            return self._redirect("/student-codes")
+        serial = generate_group_student_code(con, gid)
+        con.execute(
+            """INSERT INTO students (serial_number, name, phone, parent_phone, group_id, branch_id, billing_type)
+            VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (
+                serial,
+                name,
+                self._get_field(fields, "phone"),
+                self._get_field(fields, "parent_phone"),
+                gid,
+                g_row["branch_id"],
+                g_row["billing_type"] or "monthly",
+            ),
+        )
+        log_security_event(con, user, "student_code_generated", f"إصدار كود تلقائي {serial} للطالب {name} في مجموعة {g_row['name']}", self._client_ip())
+        con.commit()
+        q = urllib.parse.urlencode({"group_id": gid, "new_code": serial, "new_name": name, "new_group": g_row["name"]})
+        return self._redirect(f"/student-codes?{q}")
 
     def _api_student_profile(self, con, student_id: int):
         row = con.execute(
@@ -1266,10 +1351,13 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
     def _post_group_create(self, con, sess, user, fields):
         name = self._get_field(fields, "name")
         if name:
-            con.execute(
-                "INSERT INTO groups (name, description, branch_id, teacher_id, room_id, billing_type, default_fee) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            raw_prefix = self._get_field(fields, "code_prefix").upper()
+            raw_prefix = "".join(ch for ch in raw_prefix if ch.isalnum() or ch in ("-", "_"))
+            cur = con.execute(
+                "INSERT INTO groups (name, code_prefix, description, branch_id, teacher_id, room_id, billing_type, default_fee) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     name,
+                    raw_prefix,
                     self._get_field(fields, "description"),
                     int(self._get_field(fields, "branch_id") or 1),
                     int(self._get_field(fields, "teacher_id")) if self._get_field(fields, "teacher_id") else None,
@@ -1278,6 +1366,8 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
                     float(self._get_field(fields, "default_fee") or 0),
                 ),
             )
+            if not raw_prefix:
+                con.execute("UPDATE groups SET code_prefix=? WHERE id=?", (f"G{cur.lastrowid}", cur.lastrowid))
             con.commit()
             self._flash(sess["token"], "success", f"تم إنشاء المجموعة «{name}».")
         return self._redirect("/groups")
@@ -1285,10 +1375,15 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
     def _post_group_update(self, con, sess, user, fields):
         gid = int(self._get_field(fields, "id") or 0)
         if gid:
+            raw_prefix = self._get_field(fields, "code_prefix").upper()
+            raw_prefix = "".join(ch for ch in raw_prefix if ch.isalnum() or ch in ("-", "_"))
+            if not raw_prefix:
+                raw_prefix = f"G{gid}"
             con.execute(
-                "UPDATE groups SET name=?, description=?, branch_id=?, teacher_id=?, room_id=?, billing_type=?, default_fee=? WHERE id=?",
+                "UPDATE groups SET name=?, code_prefix=?, description=?, branch_id=?, teacher_id=?, room_id=?, billing_type=?, default_fee=? WHERE id=?",
                 (
                     self._get_field(fields, "name"),
+                    raw_prefix,
                     self._get_field(fields, "description"),
                     int(self._get_field(fields, "branch_id") or 1),
                     int(self._get_field(fields, "teacher_id")) if self._get_field(fields, "teacher_id") else None,
@@ -1329,8 +1424,8 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
     def _post_student_create(self, con, sess, user, fields, files):
         name = self._get_field(fields, "name")
         if name:
-            cnt = con.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM students").fetchone()[0]
-            serial = f"STU-{1000 + cnt}"
+            group_id = int(self._get_field(fields, "group_id")) if self._get_field(fields, "group_id") else None
+            serial = generate_group_student_code(con, group_id)
             photo_url = self._save_photo(files)
             custom_fee = self._get_field(fields, "custom_fee")
             con.execute(
@@ -1342,7 +1437,7 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
                     name,
                     self._get_field(fields, "phone"),
                     self._get_field(fields, "parent_phone"),
-                    int(self._get_field(fields, "group_id")) if self._get_field(fields, "group_id") else None,
+                    group_id,
                     int(self._get_field(fields, "branch_id") or 1),
                     self._get_field(fields, "billing_type", "monthly"),
                     float(custom_fee) if custom_fee else None,
@@ -1352,7 +1447,7 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
                 ),
             )
             con.commit()
-            self._flash(sess["token"], "success", f"تم تسجيل الطالب «{name}» برقم {serial}.")
+            self._flash(sess["token"], "success", f"تم تسجيل الطالب «{name}» بالكود التلقائي {serial}.")
         return self._redirect("/students")
 
     def _post_student_update(self, con, sess, user, fields, files):

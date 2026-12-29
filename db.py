@@ -67,6 +67,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS groups (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL,
+            code_prefix TEXT DEFAULT '',
             description TEXT DEFAULT '',
             branch_id INTEGER DEFAULT 1 REFERENCES branches(id) ON DELETE CASCADE,
             teacher_id INTEGER REFERENCES teachers(id) ON DELETE SET NULL,
@@ -249,6 +250,11 @@ def init_db():
         """
     )
 
+    # Migration guard for existing DBs missing code_prefix
+    cols = {r[1] for r in cur.execute("PRAGMA table_info(groups)").fetchall()}
+    if "code_prefix" not in cols:
+        cur.execute("ALTER TABLE groups ADD COLUMN code_prefix TEXT DEFAULT ''")
+
     if cur.execute("SELECT COUNT(*) FROM branches").fetchone()[0] == 0:
         seed_demo_data(con)
 
@@ -289,31 +295,31 @@ def seed_demo_data(con: sqlite3.Connection):
         ],
     )
 
-    # 4. المجموعات (2 لكل فرع)
+    # 4. المجموعات (2 لكل فرع) مع بادئة كود تلقائية لكل مجموعة
     cur.executemany(
-        "INSERT INTO groups (id, name, description, branch_id, teacher_id, room_id, billing_type, default_fee) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO groups (id, name, code_prefix, description, branch_id, teacher_id, room_id, billing_type, default_fee) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
-            (1, "أولى ثانوي - علوم متكاملة (أ)", "مجموعة السبت والثلاثاء — الأستاذة نجوان", 1, 1, 1, "monthly", 350.0),
-            (2, "ثالثة ثانوي - أحياء (ب)", "مجموعة الأحد والأربعاء — الأستاذة نجوان", 1, 2, 2, "monthly", 350.0),
-            (3, "ثانية ثانوي - أحياء (المهندسين)", "مجموعة الإثنين والخميس", 2, 3, 3, "monthly", 320.0),
-            (4, "أولى ثانوي - علوم متكاملة (المهندسين)", "مجموعة السبت والأربعاء", 2, 4, 4, "monthly", 250.0),
+            (1, "أولى ثانوي - علوم متكاملة (أ)", "G1", "مجموعة السبت والثلاثاء — الأستاذة نجوان", 1, 1, 1, "monthly", 350.0),
+            (2, "ثالثة ثانوي - أحياء (ب)", "G2", "مجموعة الأحد والأربعاء — الأستاذة نجوان", 1, 2, 2, "monthly", 350.0),
+            (3, "ثانية ثانوي - أحياء (المهندسين)", "G3", "مجموعة الإثنين والخميس", 2, 3, 3, "monthly", 320.0),
+            (4, "أولى ثانوي - علوم متكاملة (المهندسين)", "G4", "مجموعة السبت والأربعاء", 2, 4, 4, "monthly", 250.0),
         ],
     )
 
-    # 5. الطلاب (7 في مدينة نصر + 5 في المهندسين = 12 طالب)
+    # 5. الطلاب (أكواد تلقائية حسب المجموعة)
     students = [
-        (1, "STU-1001", "يوسف محمد علي", "01020001101", "01010001101", 1, 1, "monthly", None, "none", 0),
-        (2, "STU-1002", "مريم خالد حسن", "01020001102", "01010001102", 1, 1, "monthly", None, "percent", 10),
-        (3, "STU-1003", "عمر طارق إبراهيم", "01020001103", "01010001103", 1, 1, "monthly", None, "none", 0),
-        (4, "STU-1004", "سارة أحمد محمود", "01020001104", "01010001104", 1, 1, "monthly", None, "fixed", 50),
-        (5, "STU-1005", "أحمد ياسر فؤاد", "01020001105", "01010001105", 2, 1, "monthly", None, "none", 0),
-        (6, "STU-1006", "نور الدين سامي", "01020001106", "01010001106", 2, 1, "monthly", None, "none", 0),
-        (7, "STU-1007", "حبيبة مصطفى كامل", "01020001107", "01010001107", 2, 1, "monthly", None, "none", 0),
-        (8, "STU-2001", "زياد أيمن شريف", "01120002201", "01110002201", 3, 2, "monthly", None, "none", 0),
-        (9, "STU-2002", "ملك وليد نبيل", "01120002202", "01110002202", 3, 2, "monthly", None, "percent", 15),
-        (10, "STU-2003", "كريم هاني عادل", "01120002203", "01110002203", 3, 2, "monthly", None, "none", 0),
-        (11, "STU-2004", "جنى عمرو مجدي", "01120002204", "01110002204", 4, 2, "monthly", None, "none", 0),
-        (12, "STU-2005", "آدم تامر سليمان", "01120002205", "01110002205", 4, 2, "monthly", None, "none", 0),
+        (1, "G1-001", "يوسف محمد علي", "01020001101", "01010001101", 1, 1, "monthly", None, "none", 0),
+        (2, "G1-002", "مريم خالد حسن", "01020001102", "01010001102", 1, 1, "monthly", None, "percent", 10),
+        (3, "G1-003", "عمر طارق إبراهيم", "01020001103", "01010001103", 1, 1, "monthly", None, "none", 0),
+        (4, "G1-004", "سارة أحمد محمود", "01020001104", "01010001104", 1, 1, "monthly", None, "fixed", 50),
+        (5, "G2-001", "أحمد ياسر فؤاد", "01020001105", "01010001105", 2, 1, "monthly", None, "none", 0),
+        (6, "G2-002", "نور الدين سامي", "01020001106", "01010001106", 2, 1, "monthly", None, "none", 0),
+        (7, "G2-003", "حبيبة مصطفى كامل", "01020001107", "01010001107", 2, 1, "monthly", None, "none", 0),
+        (8, "G3-001", "زياد أيمن شريف", "01120002201", "01110002201", 3, 2, "monthly", None, "none", 0),
+        (9, "G3-002", "ملك وليد نبيل", "01120002202", "01110002202", 3, 2, "monthly", None, "percent", 15),
+        (10, "G3-003", "كريم هاني عادل", "01120002203", "01110002203", 3, 2, "monthly", None, "none", 0),
+        (11, "G4-001", "جنى عمرو مجدي", "01120002204", "01110002204", 4, 2, "monthly", None, "none", 0),
+        (12, "G4-002", "آدم تامر سليمان", "01120002205", "01110002205", 4, 2, "monthly", None, "none", 0),
     ]
     cur.executemany(
         """INSERT INTO students
@@ -468,7 +474,7 @@ def seed_demo_data(con: sqlite3.Connection):
             ("الأستاذة نجوان", "admin", "admin@nagwan.edu", hash_password("admin123"), "owner", None, "01012345678", None, "[]", json.dumps(PERMISSION_PRESETS["owner"]["permissions"]), 1, 1),
             ("سارة السكرتيرة", "sec", "sec@nagwan.edu", hash_password("sec123"), "secretary", 1, "01009998877", None, "[]", json.dumps(PERMISSION_PRESETS["secretary"]["permissions"]), 1, 1),
             ("أ. منى السعيد (معلم)", "teacher", "teacher@nagwan.edu", hash_password("teach123"), "teacher", 1, "01098765432", None, "[]", json.dumps(PERMISSION_PRESETS["teacher"]["permissions"]), 1, 1),
-            ("يوسف محمد علي", "STU-1001", "student@nagwan.edu", hash_password("stu123"), "student", 1, "01020001101", 1, "[]", json.dumps(PERMISSION_PRESETS["student"]["permissions"]), 1, 1),
+            ("يوسف محمد علي", "G1-001", "student@nagwan.edu", hash_password("stu123"), "student", 1, "01020001101", 1, "[]", json.dumps(PERMISSION_PRESETS["student"]["permissions"]), 1, 1),
             ("ولي أمر يوسف وأحمد", "parent1", "parent@nagwan.edu", hash_password("par123"), "parent", None, "01010001101", None, "[1, 5]", json.dumps(PERMISSION_PRESETS["parent"]["permissions"]), 1, 1),
         ],
     )
@@ -483,6 +489,31 @@ def seed_demo_data(con: sqlite3.Connection):
             (1, "demo", "payment_recorded", "تحصيل إيصال REC-2026-010 بمبلغ 168.00 ج.م", "127.0.0.1", "info", "2026-12-29 12:10:00"),
         ],
     )
+
+
+def generate_group_student_code(con: sqlite3.Connection, group_id: int | None) -> str:
+    prefix = "STU"
+    if group_id:
+        row = con.execute("SELECT id, code_prefix FROM groups WHERE id=?", (group_id,)).fetchone()
+        if row:
+            raw_prefix = (row["code_prefix"] or "").strip().upper()
+            raw_prefix = "".join(ch for ch in raw_prefix if ch.isalnum() or ch in ("-", "_"))
+            prefix = raw_prefix if raw_prefix else f"G{row['id']}"
+    existing = {
+        (r["serial_number"] or "").upper()
+        for r in con.execute("SELECT serial_number FROM students").fetchall()
+    }
+    seq = 1
+    for code in existing:
+        if code.startswith(f"{prefix}-"):
+            tail = code[len(prefix) + 1 :]
+            if tail.isdigit():
+                seq = max(seq, int(tail) + 1)
+    candidate = f"{prefix}-{seq:03d}"
+    while candidate.upper() in existing:
+        seq += 1
+        candidate = f"{prefix}-{seq:03d}"
+    return candidate
 
 
 def log_security_event(con: sqlite3.Connection, user: dict | None, event_type: str, details: str, ip: str = "127.0.0.1", severity: str = "info"):

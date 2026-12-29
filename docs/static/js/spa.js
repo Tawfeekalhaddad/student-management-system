@@ -7,8 +7,8 @@
 (function () {
     'use strict';
 
-    const STORAGE_KEY = 'student_system_db_v3';
-    const AUTH_KEY = 'student_system_auth_v3';
+    const STORAGE_KEY = 'student_system_db_v4';
+    const AUTH_KEY = 'student_system_auth_v4';
     const SECRET_HASH = '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4';
     const MAX_ABSENCES = 3;
     const DAYS_AR = ['السبت', 'الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];
@@ -18,6 +18,7 @@
         { key: 'branches', label: 'الفروع والملخص المالي', actions: ['view', 'create', 'edit', 'delete'] },
         { key: 'groups', label: 'المجموعات', actions: ['view', 'create', 'edit', 'delete'] },
         { key: 'students', label: 'الطلاب', actions: ['view', 'create', 'edit', 'delete'] },
+        { key: 'student_codes', label: 'أكواد الطلاب حسب المجموعة', actions: ['view', 'create'] },
         { key: 'teachers', label: 'المدرسون', actions: ['view', 'create', 'edit', 'delete'] },
         { key: 'rooms', label: 'القاعات', actions: ['view', 'create', 'edit', 'delete'] },
         { key: 'schedule', label: 'الجدول الأسبوعي', actions: ['view', 'create', 'edit', 'delete'] },
@@ -50,6 +51,7 @@
                 'dashboard.view',
                 'groups.view', 'groups.create', 'groups.edit',
                 'students.view', 'students.create', 'students.edit',
+                'student_codes.view', 'student_codes.create',
                 'rooms.view',
                 'schedule.view', 'schedule.create', 'schedule.edit',
                 'attendance.view', 'attendance.create', 'attendance.edit',
@@ -117,24 +119,24 @@
                 { id: 4, branch_id: 2, name: 'قاعة A2 - الإبداع', capacity: 25, equipment: 'شاشة 75 بوصة، تكييف مركزي', status: 'available' },
             ],
             groups: [
-                { id: 1, name: 'أولى ثانوي - علوم متكاملة (أ)', description: 'مجموعة السبت والثلاثاء — الأستاذة نجوان', branch_id: 1, teacher_id: 1, room_id: 1, billing_type: 'monthly', default_fee: 350 },
-                { id: 2, name: 'ثالثة ثانوي - أحياء (ب)', description: 'مجموعة الأحد والأربعاء — الأستاذة نجوان', branch_id: 1, teacher_id: 2, room_id: 2, billing_type: 'monthly', default_fee: 350 },
-                { id: 3, name: 'ثانية ثانوي - أحياء (المهندسين)', description: 'مجموعة الإثنين والخميس', branch_id: 2, teacher_id: 3, room_id: 3, billing_type: 'monthly', default_fee: 320 },
-                { id: 4, name: 'أولى ثانوي - علوم متكاملة (المهندسين)', description: 'مجموعة السبت والأربعاء', branch_id: 2, teacher_id: 4, room_id: 4, billing_type: 'monthly', default_fee: 250 },
+                { id: 1, code_prefix: 'G1', name: 'أولى ثانوي - علوم متكاملة (أ)', description: 'مجموعة السبت والثلاثاء — الأستاذة نجوان', branch_id: 1, teacher_id: 1, room_id: 1, billing_type: 'monthly', default_fee: 350 },
+                { id: 2, code_prefix: 'G2', name: 'ثالثة ثانوي - أحياء (ب)', description: 'مجموعة الأحد والأربعاء — الأستاذة نجوان', branch_id: 1, teacher_id: 2, room_id: 2, billing_type: 'monthly', default_fee: 350 },
+                { id: 3, code_prefix: 'G3', name: 'ثانية ثانوي - أحياء (المهندسين)', description: 'مجموعة الإثنين والخميس', branch_id: 2, teacher_id: 3, room_id: 3, billing_type: 'monthly', default_fee: 320 },
+                { id: 4, code_prefix: 'G4', name: 'أولى ثانوي - علوم متكاملة (المهندسين)', description: 'مجموعة السبت والأربعاء', branch_id: 2, teacher_id: 4, room_id: 4, billing_type: 'monthly', default_fee: 250 },
             ],
             students: [
-                { id: 1, serial_number: 'STU-1001', name: 'يوسف محمد علي', phone: '01020001101', parent_phone: '01010001101', group_id: 1, branch_id: 1, billing_type: 'monthly', discount_type: 'none', discount_value: 0 },
-                { id: 2, serial_number: 'STU-1002', name: 'مريم خالد حسن', phone: '01020001102', parent_phone: '01010001102', group_id: 1, branch_id: 1, billing_type: 'monthly', discount_type: 'percent', discount_value: 10 },
-                { id: 3, serial_number: 'STU-1003', name: 'عمر طارق إبراهيم', phone: '01020001103', parent_phone: '01010001103', group_id: 1, branch_id: 1, billing_type: 'monthly', discount_type: 'none', discount_value: 0 },
-                { id: 4, serial_number: 'STU-1004', name: 'سارة أحمد محمود', phone: '01020001104', parent_phone: '01010001104', group_id: 1, branch_id: 1, billing_type: 'monthly', discount_type: 'fixed', discount_value: 50 },
-                { id: 5, serial_number: 'STU-1005', name: 'أحمد ياسر فؤاد', phone: '01020001105', parent_phone: '01010001101', group_id: 2, branch_id: 1, billing_type: 'monthly', discount_type: 'none', discount_value: 0 },
-                { id: 6, serial_number: 'STU-1006', name: 'نور الدين سامي', phone: '01020001106', parent_phone: '01010001106', group_id: 2, branch_id: 1, billing_type: 'monthly', discount_type: 'none', discount_value: 0 },
-                { id: 7, serial_number: 'STU-1007', name: 'حبيبة مصطفى كامل', phone: '01020001107', parent_phone: '01010001107', group_id: 2, branch_id: 1, billing_type: 'monthly', discount_type: 'none', discount_value: 0 },
-                { id: 8, serial_number: 'STU-2001', name: 'زياد أيمن شريف', phone: '01120002201', parent_phone: '01110002201', group_id: 3, branch_id: 2, billing_type: 'monthly', discount_type: 'none', discount_value: 0 },
-                { id: 9, serial_number: 'STU-2002', name: 'ملك وليد نبيل', phone: '01120002202', parent_phone: '01110002202', group_id: 3, branch_id: 2, billing_type: 'monthly', discount_type: 'percent', discount_value: 15 },
-                { id: 10, serial_number: 'STU-2003', name: 'كريم هاني عادل', phone: '01120002203', parent_phone: '01110002203', group_id: 3, branch_id: 2, billing_type: 'monthly', discount_type: 'none', discount_value: 0 },
-                { id: 11, serial_number: 'STU-2004', name: 'جنى عمرو مجدي', phone: '01120002204', parent_phone: '01110002204', group_id: 4, branch_id: 2, billing_type: 'monthly', discount_type: 'none', discount_value: 0 },
-                { id: 12, serial_number: 'STU-2005', name: 'آدم تامر سليمان', phone: '01120002205', parent_phone: '01110002205', group_id: 4, branch_id: 2, billing_type: 'monthly', discount_type: 'none', discount_value: 0 },
+                { id: 1, serial_number: 'G1-001', name: 'يوسف محمد علي', phone: '01020001101', parent_phone: '01010001101', group_id: 1, branch_id: 1, billing_type: 'monthly', discount_type: 'none', discount_value: 0 },
+                { id: 2, serial_number: 'G1-002', name: 'مريم خالد حسن', phone: '01020001102', parent_phone: '01010001102', group_id: 1, branch_id: 1, billing_type: 'monthly', discount_type: 'percent', discount_value: 10 },
+                { id: 3, serial_number: 'G1-003', name: 'عمر طارق إبراهيم', phone: '01020001103', parent_phone: '01010001103', group_id: 1, branch_id: 1, billing_type: 'monthly', discount_type: 'none', discount_value: 0 },
+                { id: 4, serial_number: 'G1-004', name: 'سارة أحمد محمود', phone: '01020001104', parent_phone: '01010001104', group_id: 1, branch_id: 1, billing_type: 'monthly', discount_type: 'fixed', discount_value: 50 },
+                { id: 5, serial_number: 'G2-001', name: 'أحمد ياسر فؤاد', phone: '01020001105', parent_phone: '01010001101', group_id: 2, branch_id: 1, billing_type: 'monthly', discount_type: 'none', discount_value: 0 },
+                { id: 6, serial_number: 'G2-002', name: 'نور الدين سامي', phone: '01020001106', parent_phone: '01010001106', group_id: 2, branch_id: 1, billing_type: 'monthly', discount_type: 'none', discount_value: 0 },
+                { id: 7, serial_number: 'G2-003', name: 'حبيبة مصطفى كامل', phone: '01020001107', parent_phone: '01010001107', group_id: 2, branch_id: 1, billing_type: 'monthly', discount_type: 'none', discount_value: 0 },
+                { id: 8, serial_number: 'G3-001', name: 'زياد أيمن شريف', phone: '01120002201', parent_phone: '01110002201', group_id: 3, branch_id: 2, billing_type: 'monthly', discount_type: 'none', discount_value: 0 },
+                { id: 9, serial_number: 'G3-002', name: 'ملك وليد نبيل', phone: '01120002202', parent_phone: '01110002202', group_id: 3, branch_id: 2, billing_type: 'monthly', discount_type: 'percent', discount_value: 15 },
+                { id: 10, serial_number: 'G3-003', name: 'كريم هاني عادل', phone: '01120002203', parent_phone: '01110002203', group_id: 3, branch_id: 2, billing_type: 'monthly', discount_type: 'none', discount_value: 0 },
+                { id: 11, serial_number: 'G4-001', name: 'جنى عمرو مجدي', phone: '01120002204', parent_phone: '01110002204', group_id: 4, branch_id: 2, billing_type: 'monthly', discount_type: 'none', discount_value: 0 },
+                { id: 12, serial_number: 'G4-002', name: 'آدم تامر سليمان', phone: '01120002205', parent_phone: '01110002205', group_id: 4, branch_id: 2, billing_type: 'monthly', discount_type: 'none', discount_value: 0 },
             ],
             schedules: [
                 { id: 1, branch_id: 1, group_id: 1, teacher_id: 1, room_id: 1, day_of_week: 0, start_time: '16:00', end_time: '18:00', notes: 'شرح وحل تدريبات' },
@@ -226,7 +228,7 @@
                 { id: 1, full_name: 'الأستاذة نجوان', username: 'admin', email: 'admin@nagwan.edu', password: 'admin123', role: 'admin', branch_id: null, phone: '01012345678', permissions: [...ROLE_PRESETS.admin.permissions], is_active: 1, totp_enabled: 0, totp_secret: 'JBSWY3DPEHPK3PXP' },
                 { id: 2, full_name: 'سارة السكرتيرة', username: 'sec', email: 'sec@nagwan.edu', password: 'sec123', role: 'secretary', branch_id: 1, phone: '01009998877', permissions: [...ROLE_PRESETS.secretary.permissions], is_active: 1, totp_enabled: 0 },
                 { id: 3, full_name: 'أ. منى السعيد (معلم)', username: 'teacher', email: 'teacher@nagwan.edu', password: 'teach123', role: 'teacher', branch_id: 1, teacher_id: 2, phone: '01098765432', permissions: [...ROLE_PRESETS.teacher.permissions], is_active: 1, totp_enabled: 0 },
-                { id: 4, full_name: 'يوسف محمد علي', username: 'STU-1001', email: 'student@nagwan.edu', password: 'stu123', role: 'student', student_id: 1, phone: '01020001101', permissions: [...ROLE_PRESETS.student.permissions], is_active: 1, totp_enabled: 0 },
+                { id: 4, full_name: 'يوسف محمد علي', username: 'G1-001', email: 'student@nagwan.edu', password: 'stu123', role: 'student', student_id: 1, phone: '01020001101', permissions: [...ROLE_PRESETS.student.permissions], is_active: 1, totp_enabled: 0 },
                 { id: 5, full_name: 'ولي أمر يوسف وأحمد', username: 'parent1', email: 'parent@nagwan.edu', password: 'par123', role: 'parent', phone: '01010001101', linked_student_ids: [1, 5], permissions: [...ROLE_PRESETS.parent.permissions], is_active: 1, totp_enabled: 0 },
             ],
             security_logs: [
@@ -272,7 +274,18 @@
         financeTab: 'invoices',
         financeBranchId: '',
         payoutTeacherId: 1,
+        codesGroupFilter: '',
+        lastGeneratedCode: null,
     };
+
+    function generateGroupStudentCode(groupId) {
+        const grp = byId(DB.groups, groupId);
+        const prefix = (grp?.code_prefix || (grp ? `G${grp.id}` : 'STU')).toUpperCase().replace(/[^A-Z0-9]/g, '') || 'STU';
+        const used = new Set(DB.students.map((s) => (s.serial_number || '').toUpperCase()));
+        let seq = 1;
+        while (used.has(`${prefix}-${String(seq).padStart(3, '0')}`)) seq++;
+        return `${prefix}-${String(seq).padStart(3, '0')}`;
+    }
 
     function saveDB() { localStorage.setItem(STORAGE_KEY, JSON.stringify(DB)); }
     function nextId(arr) { return arr.reduce((m, x) => Math.max(m, Number(x.id || 0)), 0) + 1; }
@@ -432,6 +445,7 @@
             { route: 'branches', perm: 'branches.view', icon: 'fa-building', title: 'الفروع والملخص' },
             { route: 'groups', perm: 'groups.view', icon: 'fa-users', title: 'المجموعات' },
             { route: 'students', perm: 'students.view', icon: 'fa-user-graduate', title: 'الطلاب' },
+            { route: 'student_codes', perm: 'student_codes.view', icon: 'fa-id-badge', title: 'أكواد الطلاب حسب المجموعة' },
             { route: 'teachers', perm: 'teachers.view', icon: 'fa-chalkboard-user', title: 'المدرسون' },
             { route: 'rooms', perm: 'rooms.view', icon: 'fa-door-open', title: 'القاعات' },
             { route: 'schedule', perm: 'schedule.view', icon: 'fa-calendar-week', title: 'الجدول الأسبوعي' },
@@ -462,6 +476,7 @@
         branches: 'إدارة الفروع والملخص المالي',
         groups: 'إدارة المجموعات',
         students: 'إدارة الطلاب',
+        student_codes: 'توليد وإدارة أكواد الطلاب حسب المجموعة',
         teachers: 'إدارة المدرسين',
         rooms: 'إدارة القاعات',
         schedule: 'الجدول الأسبوعي',
@@ -550,6 +565,7 @@
             branches: renderBranches,
             groups: renderGroups,
             students: renderStudents,
+            student_codes: renderStudentCodes,
             teachers: renderTeachers,
             rooms: renderRooms,
             schedule: renderSchedule,
@@ -861,6 +877,88 @@
                 </tr>`;
             }).join('')}</tbody>
         </table></div></div></div>`;
+    }
+
+    function renderStudentCodes() {
+        const gf = state.codesGroupFilter ? Number(state.codesGroupFilter) : null;
+        const rows = DB.students.filter((s) => !gf || Number(s.group_id) === gf);
+        const last = state.lastGeneratedCode;
+        return `
+        <div class="page-head">
+            <div><h5>توليد وإدارة أكواد الطلاب حسب المجموعة</h5><small>اختر المجموعة وسجّل الطالب ليصدر له كود فريد تلقائياً يُستخدم لتسجيل حساب الطالب وولي الأمر</small></div>
+        </div>
+
+        ${!DB.groups.length ? '<div class="alert alert-warning">أضف مجموعة أولاً من قسم «المجموعات» لتتمكن من توليد أكواد الطلاب حسب المجموعة.</div>' : `
+        <div class="card mb-4">
+            <div class="card-header"><i class="fas fa-wand-magic-sparkles me-2" style="color:var(--accent-dark)"></i>إصدار كود طالب جديد تلقائياً حسب المجموعة</div>
+            <div class="card-body">
+                <form id="genCodeForm" class="row g-2 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label">اختر المجموعة *</label>
+                        <select id="gcGroup" class="form-select" required>
+                            ${DB.groups.map((g) => `<option value="${g.id}">${esc(g.code_prefix || 'G' + g.id)} — ${esc(g.name)}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">اسم الطالب *</label>
+                        <input type="text" id="gcName" class="form-control" placeholder="الاسم ثلاثي" required>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">هاتف الطالب</label>
+                        <input type="text" id="gcPhone" class="form-control" placeholder="010...">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">هاتف ولي الأمر</label>
+                        <input type="text" id="gcParentPhone" class="form-control" placeholder="010...">
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary w-100"><i class="fas fa-key me-1"></i> توليد الكود</button>
+                    </div>
+                </form>
+
+                ${last ? `
+                <div class="alert alert-success mt-3 mb-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <i class="fas fa-circle-check me-1"></i>
+                        تم تسجيل الطالب <strong>${esc(last.name)}</strong> في <strong>${esc(last.group_name)}</strong> — الكود الصادر:
+                        <span class="badge badge-soft-navy fs-6 mx-1">${esc(last.serial_number)}</span>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-sm btn-primary" data-copy-code="${esc(last.serial_number)}"><i class="fas fa-copy me-1"></i> نسخ الكود</button>
+                        <button type="button" class="btn btn-sm btn-outline-dark" data-bc-code="${esc(last.serial_number)}" data-bc-label="${esc(last.name)}" data-bc-sub="${esc(last.group_name)}"><i class="fas fa-barcode me-1"></i> باركود</button>
+                    </div>
+                </div>` : ''}
+            </div>
+        </div>`}
+
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span><i class="fas fa-id-badge me-2" style="color:var(--accent-dark)"></i>سجل أكواد الطلاب (${rows.length})</span>
+                <select id="gcFilterGroup" class="form-select form-select-sm" style="width:auto;min-width:220px">
+                    <option value="">كل المجموعات</option>
+                    ${DB.groups.map((g) => `<option value="${g.id}" ${String(g.id) === String(state.codesGroupFilter) ? 'selected' : ''}>${esc(g.code_prefix || 'G' + g.id)} — ${esc(g.name)}</option>`).join('')}
+                </select>
+            </div>
+            <div class="card-body p-0"><div class="table-responsive"><table class="table dt-table">
+                <thead><tr><th>كود الطالب</th><th>اسم الطالب</th><th>المجموعة</th><th>حساب الطالب</th><th>حساب ولي الأمر</th><th>إجراءات</th></tr></thead>
+                <tbody>${rows.map((s) => {
+                    const grp = byId(DB.groups, s.group_id)?.name || '-';
+                    const stuAcc = DB.users.find((u) => u.role === 'student' && Number(u.student_id) === s.id);
+                    const parAcc = DB.users.find((u) => u.role === 'parent' && getParentLinkedStudents(u).some((c) => c.id === s.id));
+                    return `<tr>
+                        <td><span class="badge badge-soft-navy fs-6">${esc(s.serial_number)}</span></td>
+                        <td class="fw-bold">${esc(s.name)}</td>
+                        <td><span class="badge badge-soft-primary">${esc(grp)}</span></td>
+                        <td>${stuAcc ? `<span class="badge badge-soft-success"><i class="fas fa-check me-1"></i>${esc(stuAcc.email)}</span>` : '<span class="badge badge-soft-warning">بانتظار التسجيل</span>'}</td>
+                        <td>${parAcc ? `<span class="badge badge-soft-success"><i class="fas fa-link me-1"></i>${esc(parAcc.full_name)}</span>` : '<span class="badge badge-soft-warning">لم يسجل بعد</span>'}</td>
+                        <td><div class="d-flex gap-1">
+                            <button type="button" class="btn btn-sm btn-outline-primary" data-copy-code="${esc(s.serial_number)}" title="نسخ الكود"><i class="fas fa-copy me-1"></i> نسخ</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-bc-code="${esc(s.serial_number)}" data-bc-label="${esc(s.name)}" data-bc-sub="${esc(grp)}" title="باركود"><i class="fas fa-barcode"></i></button>
+                        </div></td>
+                    </tr>`;
+                }).join('')}</tbody>
+            </table></div></div>
+        </div>`;
     }
 
     function renderTeachers() {
@@ -1231,6 +1329,39 @@
             c.querySelectorAll('[data-view-student]').forEach((b) => b.addEventListener('click', () => openStudentProfile(Number(b.dataset.viewStudent))));
         }
 
+        if (route === 'student_codes') {
+            document.getElementById('gcFilterGroup')?.addEventListener('change', (e) => { state.codesGroupFilter = e.target.value; render(); });
+            c.querySelectorAll('[data-copy-code]').forEach((b) => b.addEventListener('click', () => {
+                navigator.clipboard?.writeText(b.dataset.copyCode).catch(() => {});
+                showToast('success', 'تم نسخ الكود: ' + b.dataset.copyCode);
+            }));
+            document.getElementById('genCodeForm')?.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const gid = Number(document.getElementById('gcGroup').value);
+                const grp = byId(DB.groups, gid);
+                const name = document.getElementById('gcName').value.trim();
+                const phone = document.getElementById('gcPhone').value.trim();
+                const parent_phone = document.getElementById('gcParentPhone').value.trim();
+                if (!gid || !name) return;
+                const serial = generateGroupStudentCode(gid);
+                const stu = {
+                    id: nextId(DB.students),
+                    serial_number: serial,
+                    name, phone, parent_phone,
+                    group_id: gid,
+                    branch_id: grp?.branch_id || DB.branches[0]?.id || 1,
+                    billing_type: grp?.billing_type || 'monthly',
+                    discount_type: 'none', discount_value: 0,
+                };
+                DB.students.unshift(stu);
+                state.lastGeneratedCode = { serial_number: serial, name, group_name: grp?.name || '' };
+                addLog('student_code_generated', `توليد كود طالب جديد ${serial} للطالب «${name}» في مجموعة ${grp?.name || ''}`);
+                saveDB();
+                showToast('success', `تم إصدار الكود التلقائي: ${serial}`);
+                render();
+            });
+        }
+
         if (route === 'teachers') {
             document.getElementById('btnAddTeacher')?.addEventListener('click', () => openTeacherModal(null));
             c.querySelectorAll('[data-edit-teacher]').forEach((b) => b.addEventListener('click', () => openTeacherModal(byId(DB.teachers, b.dataset.editTeacher))));
@@ -1475,7 +1606,10 @@
         openModal(`
             <div class="modal-header"><h5 class="modal-title fw-bold">${g ? 'تعديل المجموعة' : 'إضافة مجموعة جديدة'}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
             <form id="mForm"><div class="modal-body">
-                <div class="mb-3"><label class="form-label">اسم المجموعة *</label><input name="name" class="form-control" value="${esc(g?.name || '')}" required></div>
+                <div class="row g-2 mb-3">
+                    <div class="col-8"><label class="form-label">اسم المجموعة *</label><input name="name" class="form-control" value="${esc(g?.name || '')}" required></div>
+                    <div class="col-4"><label class="form-label">رمز الكود (Prefix)</label><input name="code_prefix" class="form-control text-uppercase" value="${esc(g?.code_prefix || 'G' + nextId(DB.groups))}" placeholder="G1"></div>
+                </div>
                 <div class="mb-3"><label class="form-label">الوصف</label><input name="description" class="form-control" value="${esc(g?.description || '')}"></div>
                 <div class="row g-2 mb-3">
                     <div class="col-6"><label class="form-label">الفرع</label><select name="branch_id" class="form-select">${DB.branches.map((x) => `<option value="${x.id}" ${g?.branch_id === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('') || '<option value="0">افتراضي</option>'}</select></div>
@@ -1489,7 +1623,9 @@
         document.getElementById('mForm').addEventListener('submit', (e) => {
             e.preventDefault();
             const fd = new FormData(e.target);
-            const obj = { id: g ? g.id : nextId(DB.groups), name: fd.get('name'), description: fd.get('description'), branch_id: Number(fd.get('branch_id')), teacher_id: Number(fd.get('teacher_id')), room_id: Number(fd.get('room_id')), billing_type: 'monthly', default_fee: Number(fd.get('default_fee')) };
+            const id = g ? g.id : nextId(DB.groups);
+            const prefix = (fd.get('code_prefix') || `G${id}`).toString().trim().toUpperCase().replace(/[^A-Z0-9]/g, '') || `G${id}`;
+            const obj = { id, code_prefix: prefix, name: fd.get('name'), description: fd.get('description'), branch_id: Number(fd.get('branch_id')), teacher_id: Number(fd.get('teacher_id')), room_id: Number(fd.get('room_id')), billing_type: 'monthly', default_fee: Number(fd.get('default_fee')) };
             if (g) Object.assign(g, obj); else DB.groups.push(obj);
             saveDB(); closeModal(); showToast('success', 'تم حفظ المجموعة'); render();
         });
@@ -1513,7 +1649,9 @@
             e.preventDefault();
             const fd = new FormData(e.target);
             const id = s ? s.id : nextId(DB.students);
-            const obj = { id, serial_number: s ? s.serial_number : `STU-${1000 + id}`, name: fd.get('name'), phone: fd.get('phone'), parent_phone: fd.get('parent_phone'), branch_id: Number(fd.get('branch_id')), group_id: Number(fd.get('group_id')), billing_type: 'monthly', discount_type: 'none', discount_value: 0 };
+            const gid = Number(fd.get('group_id'));
+            const serial = s ? s.serial_number : generateGroupStudentCode(gid);
+            const obj = { id, serial_number: serial, name: fd.get('name'), phone: fd.get('phone'), parent_phone: fd.get('parent_phone'), branch_id: Number(fd.get('branch_id')), group_id: gid, billing_type: 'monthly', discount_type: 'none', discount_value: 0 };
             if (s) Object.assign(s, obj); else DB.students.push(obj);
             saveDB(); closeModal(); showToast('success', 'تم حفظ بيانات الطالب'); render();
         });
@@ -1685,21 +1823,16 @@
             authAlert.classList.add('d-none');
         });
 
-        // Toggle Student / Parent fields in Registration
+        // Update helper hint when switching Student / Parent in Registration
         document.querySelectorAll('input[name="reg_role"]').forEach((r) => {
             r.addEventListener('change', () => {
                 const isParent = r.value === 'parent' && r.checked;
-                document.getElementById('regStudentFields').classList.toggle('d-none', isParent);
-                document.getElementById('regParentFields').classList.toggle('d-none', !isParent);
-            });
-        });
-
-        // Quick role login buttons
-        document.querySelectorAll('[data-quick-login]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                const [em, pw] = btn.dataset.quickLogin.split(':');
-                document.getElementById('identifier').value = em;
-                document.getElementById('password').value = pw;
+                const hint = document.getElementById('regCodeHint');
+                if (hint) {
+                    hint.textContent = isParent
+                        ? 'كود الطالب إجباري لربط حساب ولي الأمر مباشرة بحضور ودرجات وفواتير الطالب.'
+                        : 'كود الطالب إجباري ويجب أن يكون صادراً من إدارة المنصة حسب مجموعتك.';
+                }
             });
         });
 
@@ -1716,78 +1849,59 @@
             render();
         });
 
-        // Self-Registration (ONLY Student & Parent!)
+        // Self-Registration (ONLY Student & Parent — MANDATORY Student Code for BOTH!)
         document.getElementById('registerForm').addEventListener('submit', (e) => {
             e.preventDefault();
             const role = document.querySelector('input[name="reg_role"]:checked').value;
             if (role !== 'student' && role !== 'parent') return showAuthAlert('danger', 'التسجيل الذاتي متاح للطلاب وأولياء الأمور فقط.');
+            const stuCode = document.getElementById('regMandatoryCode').value.trim().toUpperCase();
             const name = document.getElementById('regName').value.trim();
             const email = document.getElementById('regEmail').value.trim().toLowerCase();
             const password = document.getElementById('regPass').value;
             const phone = document.getElementById('regPhone').value.trim();
 
+            if (!stuCode) return showAuthAlert('danger', 'كود الطالب إجباري لإتمام إنشاء الحساب.');
             if (DB.users.some((x) => x.email.toLowerCase() === email)) {
                 return showAuthAlert('danger', 'هذا البريد الإلكتروني مسجل بالفعل.');
             }
 
+            const stu = DB.students.find((s) => (s.serial_number || '').toUpperCase() === stuCode);
+            if (!stu) {
+                return showAuthAlert('danger', `كود الطالب «${stuCode}» غير مسجّل في المنصة. اطلب كودك من السكرتارية أو الأستاذة نجوان.`);
+            }
+
             if (role === 'student') {
-                const codeInp = document.getElementById('regStuCode').value.trim().toUpperCase();
-                const parentPhone = document.getElementById('regParentPhone').value.trim();
-                let stu = codeInp ? DB.students.find((s) => s.serial_number.toUpperCase() === codeInp) : null;
-                if (!stu) {
-                    const sid = nextId(DB.students);
-                    stu = {
-                        id: sid,
-                        serial_number: `STU-${1000 + sid}`,
-                        name,
-                        phone,
-                        parent_phone: parentPhone,
-                        group_id: DB.groups[0]?.id || null,
-                        branch_id: DB.branches[0]?.id || 1,
-                        billing_type: 'monthly', discount_type: 'none', discount_value: 0,
-                    };
-                    DB.students.push(stu);
-                } else if (parentPhone && !stu.parent_phone) {
-                    stu.parent_phone = parentPhone;
+                if (DB.users.some((u) => u.role === 'student' && Number(u.student_id) === stu.id)) {
+                    return showAuthAlert('danger', `هذا الكود (${stuCode}) مربوط بالفعل بحساب طالب آخر. قم بتسجيل الدخول مباشرة.`);
                 }
                 const newUser = {
-                    id: nextId(DB.users), full_name: name, username: stu.serial_number, email, password,
+                    id: nextId(DB.users), full_name: name || stu.name, username: stu.serial_number, email, password,
                     role: 'student', phone, student_id: stu.id,
                     permissions: [...ROLE_PRESETS.student.permissions], is_active: 1, totp_enabled: 0,
                 };
                 DB.users.push(newUser);
                 setAuthUser(newUser);
-                addLog('student_registered', `إنشاء حساب طالب جديد: ${name} (${stu.serial_number})`);
+                addLog('student_registered', `تفعيل حساب طالب بالكود ${stu.serial_number}: ${newUser.full_name}`);
                 saveDB();
                 location.hash = '#student_portal';
                 render();
-                showToast('success', `مرحباً بك! كودك الدراسي هو ${stu.serial_number}`);
+                showToast('success', `تم تفعيل حسابك وربطه بالكود ${stu.serial_number} بنجاح!`);
                 return;
             }
 
-            // Parent Registration -> auto-link by student code OR parent_phone
-            const linkKey = document.getElementById('regLinkKey').value.trim();
-            if (!linkKey) return showAuthAlert('danger', 'أدخل كود الطالب أو رقم هاتف ولي الأمر للربط.');
-            const matched = DB.students.filter((s) =>
-                s.serial_number.toUpperCase() === linkKey.toUpperCase() ||
-                (s.parent_phone && s.parent_phone.trim() === linkKey) ||
-                (s.parent_phone && s.parent_phone.trim() === phone)
-            );
-            if (!matched.length) {
-                return showAuthAlert('danger', 'لم نجد طالباً مطابقاً لهذا الكود أو رقم هاتف ولي الأمر. تأكد من كود الطالب (مثل STU-1001).');
-            }
+            // Parent Registration -> mandatory student code!
             const newParent = {
                 id: nextId(DB.users), full_name: name, username: email.split('@')[0], email, password,
-                role: 'parent', phone, linked_student_ids: matched.map((s) => s.id),
+                role: 'parent', phone, linked_student_ids: [stu.id],
                 permissions: [...ROLE_PRESETS.parent.permissions], is_active: 1, totp_enabled: 0,
             };
             DB.users.push(newParent);
             setAuthUser(newParent);
-            addLog('parent_registered', `إنشاء حساب ولي أمر: ${name} (مربوط بـ ${matched.map((s) => s.name).join('، ')})`);
+            addLog('parent_registered', `إنشاء حساب ولي أمر: ${name} (مربوط بكود الطالب ${stu.serial_number})`);
             saveDB();
             location.hash = '#parent_portal';
             render();
-            showToast('success', `تم إنشاء حساب ولي الأمر وربطه بـ ${matched.length} طالب بنجاح!`);
+            showToast('success', `تم إنشاء حساب ولي الأمر وربطه بالطالب ${stu.name} (${stu.serial_number}) بنجاح!`);
         });
 
         // Secret-password Wipe All Data (Admin only!)

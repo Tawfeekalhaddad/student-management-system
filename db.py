@@ -268,10 +268,10 @@ def seed_demo_data(con: sqlite3.Connection):
     cur.executemany(
         "INSERT INTO teachers (id, name, subject, phone, email, branch_id, payout_type, payout_rate, notes, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
-            (1, "أ. أحمد الشافعي", "الرياضيات", "01012345678", "ahmed@center.edu", 1, "percentage", 65.0, "ثانوية عامة - علمي رياضة", 1),
-            (2, "أ. منى السعيد", "الفيزياء", "01098765432", "mona@center.edu", 1, "percentage", 60.0, "الصف الثالث الثانوي", 1),
-            (3, "أ. كريم حسام", "الكيمياء", "01123456789", "karim@center.edu", 2, "percentage", 60.0, "فرع المهندسين", 1),
-            (4, "أ. نورهان عادل", "اللغة الإنجليزية", "01234567890", "nourhan@center.edu", 2, "fixed", 1500.0, "راتب شهري ثابت", 1),
+            (1, "الأستاذة نجوان", "الأحياء والعلوم المتكاملة", "01012345678", "nagwan@bio-center.edu", 1, "percentage", 65.0, "المدرسة الرئيسية - المرحلة الثانوية", 1),
+            (2, "أ. منى السعيد", "مساعد أحياء", "01098765432", "mona@bio-center.edu", 1, "percentage", 60.0, "مراجعات وتصحيح - الصف الثالث الثانوي", 1),
+            (3, "أ. كريم حسام", "العلوم المتكاملة", "01123456789", "karim@bio-center.edu", 2, "percentage", 60.0, "الصف الأول الثانوي - فرع المهندسين", 1),
+            (4, "أ. نورهان عادل", "أحياء وتطبيقات عملية", "01234567890", "nourhan@bio-center.edu", 2, "fixed", 1500.0, "راتب شهري ثابت", 1),
         ],
     )
 
@@ -290,10 +290,10 @@ def seed_demo_data(con: sqlite3.Connection):
     cur.executemany(
         "INSERT INTO groups (id, name, description, branch_id, teacher_id, room_id, billing_type, default_fee) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         [
-            (1, "ثالثة ثانوي - رياضيات (أ)", "مجموعة السبت والثلاثاء المسائية", 1, 1, 1, "monthly", 350.0),
-            (2, "ثالثة ثانوي - فيزياء (ب)", "مجموعة الأحد والأربعاء", 1, 2, 2, "monthly", 350.0),
-            (3, "ثالثة ثانوي - كيمياء (المهندسين)", "مجموعة الإثنين والخميس", 2, 3, 3, "monthly", 320.0),
-            (4, "ثانية ثانوي - إنجليزي (المهندسين)", "مجموعة السبت والأربعاء", 2, 4, 4, "monthly", 250.0),
+            (1, "أولى ثانوي - علوم متكاملة (أ)", "مجموعة السبت والثلاثاء — الأستاذة نجوان", 1, 1, 1, "monthly", 350.0),
+            (2, "ثالثة ثانوي - أحياء (ب)", "مجموعة الأحد والأربعاء — الأستاذة نجوان", 1, 2, 2, "monthly", 350.0),
+            (3, "ثانية ثانوي - أحياء (المهندسين)", "مجموعة الإثنين والخميس", 2, 3, 3, "monthly", 320.0),
+            (4, "أولى ثانوي - علوم متكاملة (المهندسين)", "مجموعة السبت والأربعاء", 2, 4, 4, "monthly", 250.0),
         ],
     )
 
@@ -338,11 +338,11 @@ def seed_demo_data(con: sqlite3.Connection):
     cur.executemany(
         "INSERT INTO lectures (id, group_id, title, lecture_date, notes) VALUES (?, ?, ?, ?, ?)",
         [
-            (1, 1, "المحاضرة 1 - التفاضل والتكامل", "2026-12-22", "بداية الوحدة الثالثة"),
-            (2, 1, "المحاضرة 2 - تطبيقات المشتقات", "2026-12-26", "واجب صفحة 42"),
-            (3, 1, "المحاضرة 3 - مراجعة شاملة", "2026-12-29", "جلسة اليوم"),
-            (4, 2, "المحاضرة 1 - التيار الكهربي وقانون أوم", "2026-12-28", ""),
-            (5, 3, "المحاضرة 1 - الكيمياء العضوية", "2026-12-29", ""),
+            (1, 1, "المحاضرة 1 - النظام البيئي والغلاف المائي", "2026-12-22", "بداية الوحدة الأولى"),
+            (2, 1, "المحاضرة 2 - التفاعلات الكيميائية والحيوية", "2026-12-26", "واجب صفحة 42"),
+            (3, 1, "المحاضرة 3 - مراجعة شاملة علوم متكاملة", "2026-12-29", "جلسة اليوم"),
+            (4, 2, "المحاضرة 1 - الدعامة والحركة في الكائنات الحية", "2026-12-28", ""),
+            (5, 3, "المحاضرة 1 - التغذية والنقل في النبات والإنسان", "2026-12-29", ""),
         ],
     )
     cur.executemany(
@@ -372,9 +372,9 @@ def seed_demo_data(con: sqlite3.Connection):
     cur.executemany(
         "INSERT INTO exams (id, serial_number, name, max_grade, pass_grade, exam_date) VALUES (?, ?, ?, ?, ?, ?)",
         [
-            (1, "EXM-2026-01", "اختبار شهر ديسمبر - رياضيات", 100, 50, "2026-12-24"),
-            (2, "EXM-2026-02", "اختبار الوحدة الأولى - فيزياء", 50, 25, "2026-12-27"),
-            (3, "EXM-2026-03", "اختبار الكيمياء العضوية", 60, 30, "2026-12-28"),
+            (1, "EXM-2026-01", "اختبار شهر ديسمبر - علوم متكاملة", 100, 50, "2026-12-24"),
+            (2, "EXM-2026-02", "اختبار الدعامة والحركة - أحياء", 50, 25, "2026-12-27"),
+            (3, "EXM-2026-03", "اختبار التغذية والنقل - أحياء", 60, 30, "2026-12-28"),
         ],
     )
     cur.executemany(
@@ -460,7 +460,7 @@ def seed_demo_data(con: sqlite3.Connection):
     cur.executemany(
         "INSERT INTO users (full_name, username, email, password_hash, role, branch_id, permissions_json, is_active, twofa_dismissed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
-            ("حساب تجريبي", "demo", "demo@student.local", hash_password("demo123"), "owner", None, json.dumps(ALL_PERMISSIONS), 1, 1),
+            ("الأستاذة نجوان", "demo", "demo@student.local", hash_password("demo123"), "owner", None, json.dumps(ALL_PERMISSIONS), 1, 1),
             ("أ. طارق المنصور", "tarek", "tarek@student.local", hash_password("tarek123"), "branch_manager", 1, json.dumps([p for p in ALL_PERMISSIONS if not p.startswith("users.")]), 1, 1),
             ("محاسب المركز", "acc", "acc@student.local", hash_password("acc123"), "accountant", None, json.dumps(["dashboard.view", "branches.view", "students.view", "teachers.view", "finance.view", "finance.create", "payouts.view", "payouts.create", "reports.view"]), 1, 1),
         ],

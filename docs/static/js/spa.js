@@ -4,8 +4,8 @@
 (function () {
     'use strict';
 
-    const STORAGE_KEY = 'student_system_db_v1';
-    const AUTH_KEY = 'student_system_auth_v1';
+    const STORAGE_KEY = 'student_system_db_v2';
+    const AUTH_KEY = 'student_system_auth_v2';
     const OVERRIDE_CODE = '1234';
     const MAX_ABSENCES = 3;
     const DAYS_AR = ['السبت', 'الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];
@@ -25,10 +25,10 @@
                 { id: 2, name: 'فرع المهندسين', address: 'شارع جامعة الدول العربية، برج النخبة', phone: '01102223344', manager_name: 'أ. سلمى عبد الرحمن', is_active: 1 },
             ],
             teachers: [
-                { id: 1, name: 'أ. أحمد الشافعي', subject: 'الرياضيات', phone: '01012345678', email: 'ahmed@center.edu', branch_id: 1, payout_type: 'percentage', payout_rate: 65, notes: 'ثانوية عامة - علمي رياضة', is_active: 1 },
-                { id: 2, name: 'أ. منى السعيد', subject: 'الفيزياء', phone: '01098765432', email: 'mona@center.edu', branch_id: 1, payout_type: 'percentage', payout_rate: 60, notes: 'الصف الثالث الثانوي', is_active: 1 },
-                { id: 3, name: 'أ. كريم حسام', subject: 'الكيمياء', phone: '01123456789', email: 'karim@center.edu', branch_id: 2, payout_type: 'percentage', payout_rate: 60, notes: 'فرع المهندسين', is_active: 1 },
-                { id: 4, name: 'أ. نورهان عادل', subject: 'اللغة الإنجليزية', phone: '01234567890', email: 'nourhan@center.edu', branch_id: 2, payout_type: 'fixed', payout_rate: 1500, notes: 'راتب شهري ثابت', is_active: 1 },
+                { id: 1, name: 'الأستاذة نجوان', subject: 'الأحياء والعلوم المتكاملة', phone: '01012345678', email: 'nagwan@bio-center.edu', branch_id: 1, payout_type: 'percentage', payout_rate: 65, notes: 'المدرسة الرئيسية - المرحلة الثانوية', is_active: 1 },
+                { id: 2, name: 'أ. منى السعيد', subject: 'مساعد أحياء', phone: '01098765432', email: 'mona@bio-center.edu', branch_id: 1, payout_type: 'percentage', payout_rate: 60, notes: 'مراجعات وتصحيح - الصف الثالث الثانوي', is_active: 1 },
+                { id: 3, name: 'أ. كريم حسام', subject: 'العلوم المتكاملة', phone: '01123456789', email: 'karim@bio-center.edu', branch_id: 2, payout_type: 'percentage', payout_rate: 60, notes: 'الصف الأول الثانوي - فرع المهندسين', is_active: 1 },
+                { id: 4, name: 'أ. نورهان عادل', subject: 'أحياء وتطبيقات عملية', phone: '01234567890', email: 'nourhan@bio-center.edu', branch_id: 2, payout_type: 'fixed', payout_rate: 1500, notes: 'راتب شهري ثابت', is_active: 1 },
             ],
             rooms: [
                 { id: 1, branch_id: 1, name: 'قاعة 101 - الخوارزمي', capacity: 35, equipment: 'سبورة ذكية، بروجيكتور، تكييف', status: 'available' },
@@ -37,10 +37,10 @@
                 { id: 4, branch_id: 2, name: 'قاعة A2 - الإبداع', capacity: 25, equipment: 'شاشة 75 بوصة، تكييف مركزي', status: 'available' },
             ],
             groups: [
-                { id: 1, name: 'ثالثة ثانوي - رياضيات (أ)', description: 'مجموعة السبت والثلاثاء المسائية', branch_id: 1, teacher_id: 1, room_id: 1, billing_type: 'monthly', default_fee: 350 },
-                { id: 2, name: 'ثالثة ثانوي - فيزياء (ب)', description: 'مجموعة الأحد والأربعاء', branch_id: 1, teacher_id: 2, room_id: 2, billing_type: 'monthly', default_fee: 350 },
-                { id: 3, name: 'ثالثة ثانوي - كيمياء (المهندسين)', description: 'مجموعة الإثنين والخميس', branch_id: 2, teacher_id: 3, room_id: 3, billing_type: 'monthly', default_fee: 320 },
-                { id: 4, name: 'ثانية ثانوي - إنجليزي (المهندسين)', description: 'مجموعة السبت والأربعاء', branch_id: 2, teacher_id: 4, room_id: 4, billing_type: 'monthly', default_fee: 250 },
+                { id: 1, name: 'أولى ثانوي - علوم متكاملة (أ)', description: 'مجموعة السبت والثلاثاء — الأستاذة نجوان', branch_id: 1, teacher_id: 1, room_id: 1, billing_type: 'monthly', default_fee: 350 },
+                { id: 2, name: 'ثالثة ثانوي - أحياء (ب)', description: 'مجموعة الأحد والأربعاء — الأستاذة نجوان', branch_id: 1, teacher_id: 2, room_id: 2, billing_type: 'monthly', default_fee: 350 },
+                { id: 3, name: 'ثانية ثانوي - أحياء (المهندسين)', description: 'مجموعة الإثنين والخميس', branch_id: 2, teacher_id: 3, room_id: 3, billing_type: 'monthly', default_fee: 320 },
+                { id: 4, name: 'أولى ثانوي - علوم متكاملة (المهندسين)', description: 'مجموعة السبت والأربعاء', branch_id: 2, teacher_id: 4, room_id: 4, billing_type: 'monthly', default_fee: 250 },
             ],
             students: [
                 { id: 1, serial_number: 'STU-1001', name: 'يوسف محمد علي', phone: '01020001101', parent_phone: '01010001101', group_id: 1, branch_id: 1, billing_type: 'monthly', discount_type: 'none', discount_value: 0 },
@@ -67,11 +67,11 @@
                 { id: 8, branch_id: 2, group_id: 4, teacher_id: 4, room_id: 4, day_of_week: 4, start_time: '14:00', end_time: '16:00', notes: 'اختبار قصير' },
             ],
             lectures: [
-                { id: 1, group_id: 1, title: 'المحاضرة 1 - التفاضل والتكامل', lecture_date: '2026-12-22' },
-                { id: 2, group_id: 1, title: 'المحاضرة 2 - تطبيقات المشتقات', lecture_date: '2026-12-26' },
-                { id: 3, group_id: 1, title: 'المحاضرة 3 - مراجعة شاملة', lecture_date: '2026-12-29' },
-                { id: 4, group_id: 2, title: 'المحاضرة 1 - التيار الكهربي وقانون أوم', lecture_date: '2026-12-28' },
-                { id: 5, group_id: 3, title: 'المحاضرة 1 - الكيمياء العضوية', lecture_date: '2026-12-29' },
+                { id: 1, group_id: 1, title: 'المحاضرة 1 - النظام البيئي والغلاف المائي', lecture_date: '2026-12-22' },
+                { id: 2, group_id: 1, title: 'المحاضرة 2 - التفاعلات الكيميائية والحيوية', lecture_date: '2026-12-26' },
+                { id: 3, group_id: 1, title: 'المحاضرة 3 - مراجعة شاملة علوم متكاملة', lecture_date: '2026-12-29' },
+                { id: 4, group_id: 2, title: 'المحاضرة 1 - الدعامة والحركة في الكائنات الحية', lecture_date: '2026-12-28' },
+                { id: 5, group_id: 3, title: 'المحاضرة 1 - التغذية والنقل في النبات والإنسان', lecture_date: '2026-12-29' },
             ],
             attendance: [
                 { lecture_id: 1, student_id: 1, status: 'present' },
@@ -93,9 +93,9 @@
                 { lecture_id: 5, student_id: 10, status: 'present' },
             ],
             exams: [
-                { id: 1, serial_number: 'EXM-2026-01', name: 'اختبار شهر ديسمبر - رياضيات', max_grade: 100, pass_grade: 50, exam_date: '2026-12-24', group_ids: [1] },
-                { id: 2, serial_number: 'EXM-2026-02', name: 'اختبار الوحدة الأولى - فيزياء', max_grade: 50, pass_grade: 25, exam_date: '2026-12-27', group_ids: [2] },
-                { id: 3, serial_number: 'EXM-2026-03', name: 'اختبار الكيمياء العضوية', max_grade: 60, pass_grade: 30, exam_date: '2026-12-28', group_ids: [3] },
+                { id: 1, serial_number: 'EXM-2026-01', name: 'اختبار شهر ديسمبر - علوم متكاملة', max_grade: 100, pass_grade: 50, exam_date: '2026-12-24', group_ids: [1] },
+                { id: 2, serial_number: 'EXM-2026-02', name: 'اختبار الدعامة والحركة - أحياء', max_grade: 50, pass_grade: 25, exam_date: '2026-12-27', group_ids: [2] },
+                { id: 3, serial_number: 'EXM-2026-03', name: 'اختبار التغذية والنقل - أحياء', max_grade: 60, pass_grade: 30, exam_date: '2026-12-28', group_ids: [3] },
             ],
             grades: [
                 { id: 1, exam_id: 1, student_id: 1, grade: 92 },
@@ -143,7 +143,7 @@
                 { id: 2, teacher_id: 2, branch_id: 1, base_amount: 393.5, bonus: 0, deduction: 0, paid_amount: 393.5, paid_at: '2026-12-22', notes: 'نسبة 60% من تحصيل الفيزياء' },
             ],
             users: [
-                { id: 1, full_name: 'حساب تجريبي', username: 'demo', email: 'demo@student.local', role: 'owner', branch_id: null, is_active: 1, totp_enabled: 0, totp_secret: 'JBSWY3DPEHPK3PXP' },
+                { id: 1, full_name: 'الأستاذة نجوان', username: 'demo', email: 'demo@student.local', role: 'owner', branch_id: null, is_active: 1, totp_enabled: 0, totp_secret: 'JBSWY3DPEHPK3PXP' },
                 { id: 2, full_name: 'أ. طارق المنصور', username: 'tarek', email: 'tarek@student.local', role: 'branch_manager', branch_id: 1, is_active: 1, totp_enabled: 0 },
                 { id: 3, full_name: 'محاسب المركز', username: 'acc', email: 'acc@student.local', role: 'accountant', branch_id: null, is_active: 1, totp_enabled: 0 },
             ],
@@ -369,7 +369,7 @@
 
         const route = currentRoute();
         document.getElementById('topbarTitle').textContent = TITLES[route];
-        document.title = TITLES[route] + ' - نظام إدارة الطلاب';
+        document.title = TITLES[route] + ' - الأحياء والعلوم المتكاملة | الأستاذة نجوان';
         document.getElementById('sidebarUserName').textContent = user.full_name;
         const d = new Date();
         document.getElementById('topbarDate').textContent = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;

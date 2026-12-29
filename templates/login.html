@@ -63,7 +63,7 @@
 
     <div id="srvRegPane" class="d-none">
         <div class="alert alert-success small py-2 mb-3">
-            التسجيل متاح <strong>للطلاب وأولياء الأمور فقط</strong> — إدخال <strong>كود الطالب</strong> الصادر من المجموعة <strong>إجباري</strong> لإتمام التسجيل والربط التلقائي بالحضور والدرجات.
+            التسجيل متاح <strong>للطلاب وأولياء الأمور فقط</strong> — يختار الطالب <strong>مجموعته</strong> ليصدر النظام له <strong>كوداً تلقائياً</strong> بالداخل، ويستخدم ولي الأمر <strong>كود الطالب</strong> للربط بالحضور والدرجات.
         </div>
         <form method="POST" action="/register">
             <div class="mb-2">
@@ -73,18 +73,32 @@
                     <label class="btn btn-outline-success btn-sm flex-fill fw-bold"><input type="radio" name="role" value="parent" class="form-check-input me-1"> ولي أمر</label>
                 </div>
             </div>
-            <div class="mb-2">
-                <label class="form-label fw-bold" for="srvRegCode" id="srvRegCodeLabel">كود الطالب (إجباري) *</label>
-                <input type="text" id="srvRegCode" name="student_code" class="form-control fw-bold" placeholder="أدخل كود الطالب مثل G1-001" required>
-                <div class="form-text small" id="srvRegCodeHint">احصل على كود الطالب من إدارة المجموعة لتفعيل حسابك.</div>
+            <div id="srvStuGroupWrap" class="mb-2">
+                <label class="form-label fw-bold" for="srvRegGroup">اختر المجموعة (إجباري) *</label>
+                <select id="srvRegGroup" name="group_id" class="form-select fw-bold" required>
+                    <option value="">-- اختر مجموعتك الدراسية --</option>
+                    {% for g in groups %}
+                    <option value="{{ g.id }}">{{ g.name }}{% if g.branch_name %} ({{ g.branch_name }}){% endif %}</option>
+                    {% endfor %}
+                </select>
+                <div class="form-text small">عند إتمام التسجيل يتم توليد كود طالب تلقائي داخل النظام حسب المجموعة المختارة.</div>
+            </div>
+            <div id="srvParCodeWrap" class="mb-2 d-none">
+                <label class="form-label fw-bold" for="srvRegCode">كود الطالب المرتبط (إجباري لولي الأمر) *</label>
+                <input type="text" id="srvRegCode" name="student_code" class="form-control fw-bold" placeholder="أدخل كود الطالب مثل G1-001">
+                <div class="form-text small">أدخل كود ابنك/ابنتك الصادر تلقائياً من المجموعة لربط حسابك بحضوره ودرجاته.</div>
             </div>
             <div class="row g-2 mb-2">
                 <div class="col-6"><label class="form-label">الاسم الكامل *</label><input type="text" name="full_name" class="form-control" required></div>
                 <div class="col-6"><label class="form-label">البريد الإلكتروني *</label><input type="email" name="email" class="form-control" required></div>
             </div>
-            <div class="row g-2 mb-3">
+            <div class="row g-2 mb-2">
                 <div class="col-6"><label class="form-label">كلمة المرور *</label><input type="password" name="password" class="form-control" minlength="4" required></div>
                 <div class="col-6"><label class="form-label">رقم الهاتف *</label><input type="text" name="phone" class="form-control" required></div>
+            </div>
+            <div id="srvStuParentPhoneWrap" class="mb-3">
+                <label class="form-label">هاتف ولي الأمر (اختياري)</label>
+                <input type="text" name="parent_phone" class="form-control" placeholder="010...">
             </div>
             <button type="submit" class="btn btn-primary w-100 py-2"><i class="fas fa-user-check me-1"></i> إنشاء الحساب والدخول</button>
         </form>
@@ -106,10 +120,16 @@ document.getElementById('srvTabReg')?.addEventListener('click', function () {
 document.querySelectorAll('input[name="role"]').forEach(function (r) {
     r.addEventListener('change', function () {
         var isP = r.value === 'parent' && r.checked;
-        var lbl = document.getElementById('srvRegCodeLabel');
-        var hint = document.getElementById('srvRegCodeHint');
-        if (lbl) lbl.textContent = isP ? 'كود الطالب المرتبط (إجباري لولي الأمر) *' : 'كود الطالب (إجباري) *';
-        if (hint) hint.textContent = isP ? 'أدخل كود ابنك/ابنتك الصادر من المجموعة لربط حسابك بحضوره ودرجاته تلقائياً.' : 'احصل على كود الطالب من إدارة المجموعة لتفعيل حسابك.';
+        var grpWrap = document.getElementById('srvStuGroupWrap');
+        var grpSel = document.getElementById('srvRegGroup');
+        var parWrap = document.getElementById('srvParCodeWrap');
+        var parCode = document.getElementById('srvRegCode');
+        var pPhoneWrap = document.getElementById('srvStuParentPhoneWrap');
+        if (grpWrap) grpWrap.classList.toggle('d-none', isP);
+        if (pPhoneWrap) pPhoneWrap.classList.toggle('d-none', isP);
+        if (parWrap) parWrap.classList.toggle('d-none', !isP);
+        if (grpSel) grpSel.required = !isP;
+        if (parCode) parCode.required = isP;
     });
 });
 </script>

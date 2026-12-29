@@ -55,11 +55,11 @@
             </form>
         </div>
 
-        <!-- نموذج إنشاء حساب جديد (للطلاب وأولياء الأمور فقط — كود الطالب إجباري) -->
+        <!-- نموذج إنشاء حساب جديد (الطالب يختار المجموعة فيتولد كوده تلقائياً — ولي الأمر يدخل كود الطالب) -->
         <div id="registerPane" class="d-none">
             <div class="alert alert-success small py-2 mb-3">
                 <i class="fas fa-id-card me-1"></i>
-                التسجيل متاح <strong>للطلاب وأولياء الأمور فقط</strong> باستخدام <strong>كود الطالب</strong> الصادر من إدارة المنصة.
+                التسجيل متاح <strong>للطلاب وأولياء الأمور فقط</strong> — يختار الطالب <strong>مجموعته</strong> ليصدر له النظام <strong>كوداً تلقائياً</strong>، ويستخدم ولي الأمر <strong>كود الطالب</strong> للربط بالحضور والدرجات.
             </div>
             <form id="registerForm">
                 <div class="mb-2">
@@ -73,18 +73,27 @@
                         </label>
                     </div>
                 </div>
-                <div class="mb-2">
-                    <label class="form-label">كود الطالب (إجباري) *</label>
-                    <input type="text" id="regMandatoryCode" class="form-control text-uppercase fw-bold" placeholder="أدخل كود الطالب الصادر من مجموعتك (مثال: G1-001)" required>
-                    <small class="text-muted" id="regCodeHint" style="font-size:0.74rem">يتم التحقق من الكود وربط حسابك تلقائياً بملفك وحضورك ودرجاتك.</small>
+                <div class="mb-2" id="regGroupWrap">
+                    <label class="form-label fw-bold" for="regGroupSelect">اختر المجموعة (إجباري) *</label>
+                    <select id="regGroupSelect" class="form-select fw-bold" required></select>
+                    <small class="text-muted" style="font-size:0.74rem">عند إتمام التسجيل يتم إنشاء كود طالب تلقائي داخل النظام حسب مجموعتك.</small>
+                </div>
+                <div class="mb-2 d-none" id="regParentCodeWrap">
+                    <label class="form-label fw-bold" for="regMandatoryCode">كود الطالب المرتبط (إجباري لولي الأمر) *</label>
+                    <input type="text" id="regMandatoryCode" class="form-control text-uppercase fw-bold" placeholder="أدخل كود الطالب الصادر من المجموعة (مثال: G1-001)">
+                    <small class="text-muted" style="font-size:0.74rem">كود الطالب إجباري لربط حساب ولي الأمر مباشرة بحضور ودرجات وفواتير الطالب.</small>
                 </div>
                 <div class="row g-2 mb-2">
                     <div class="col-6"><label class="form-label">الاسم الكامل *</label><input type="text" id="regName" class="form-control" required></div>
                     <div class="col-6"><label class="form-label">البريد الإلكتروني *</label><input type="email" id="regEmail" class="form-control" required></div>
                 </div>
-                <div class="row g-2 mb-3">
+                <div class="row g-2 mb-2">
                     <div class="col-6"><label class="form-label">كلمة المرور *</label><input type="password" id="regPass" class="form-control" minlength="4" required></div>
                     <div class="col-6"><label class="form-label">رقم الهاتف *</label><input type="text" id="regPhone" class="form-control" placeholder="010..." required></div>
+                </div>
+                <div class="mb-3" id="regParentPhoneWrap">
+                    <label class="form-label">هاتف ولي الأمر (اختياري)</label>
+                    <input type="text" id="regParentPhone" class="form-control" placeholder="010...">
                 </div>
 
                 <button type="submit" class="btn btn-primary w-100 py-2">

@@ -300,7 +300,13 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
             if path == "/login":
                 if sess and user and not sess["pending_2fa"]:
                     return self._redirect("/branches")
-                return self._render("login.html", sess, user, page_title="تسجيل الدخول", pending_2fa=bool(sess and sess["pending_2fa"]))
+                reg_groups = [
+                    dict(r)
+                    for r in con.execute(
+                        "SELECT g.id, g.name, g.code_prefix, b.name AS branch_name FROM groups g LEFT JOIN branches b ON b.id=g.branch_id ORDER BY g.id ASC"
+                    )
+                ]
+                return self._render("login.html", sess, user, page_title="تسجيل الدخول", pending_2fa=bool(sess and sess["pending_2fa"]), groups=reg_groups)
 
             if not sess or not user or sess["pending_2fa"]:
                 return self._redirect("/login")
@@ -544,25 +550,24 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
             return self._redirect("/login")
 
         if role == "student":
-            code_inp = self._get_field(fields, "student_code").upper()
-            if not code_inp:
-                self._flash("anon", "danger", "إدخال كود الطالب الصادر من المجموعة إجباري لإنشاء حساب الطالب.")
+            gid_raw = self._get_field(fields, "group_id")
+            if not gid_raw or not gid_raw.isdigit():
+                self._flash("anon", "danger", "اختيار المجموعة إجباري لإنشاء حساب الطالب.")
                 return self._redirect("/login")
-            stu = con.execute("SELECT * FROM students WHERE upper(serial_number)=?", (code_inp,)).fetchone()
-            if not stu:
-                self._flash("anon", "danger", "كود الطالب غير موجود! تأكد من الكود الصادر لك من إدارة المجموعة.")
+            gid = int(gid_raw)
+            g_row = con.execute("SELECT * FROM groups WHERE id=?", (gid,)).fetchone()
+            if not g_row:
+                self._flash("anon", "danger", "المجموعة المختارة غير موجودة، اختر مجموعة صحيحة.")
                 return self._redirect("/login")
-            already_claimed = con.execute(
-                "SELECT 1 FROM users WHERE role='student' AND (student_id=? OR upper(username)=?)",
-                (stu["id"], stu["serial_number"].upper()),
-            ).fetchone()
-            if already_claimed:
-                self._flash("anon", "danger", "هذا الكود مرتبط بالفعل بحساب طالب مسجّل مسبقاً. سجّل الدخول مباشرة أو راجع الإدارة.")
-                return self._redirect("/login")
-            stu_id = stu["id"]
-            username = stu["serial_number"]
-            if phone and not stu["phone"]:
-                con.execute("UPDATE students SET phone=? WHERE id=?", (phone, stu_id))
+            p_phone = self._get_field(fields, "parent_phone")
+            serial = generate_group_student_code(con, gid)
+            cur_s = con.execute(
+                """INSERT INTO students (serial_number, name, phone, parent_phone, group_id, branch_id, billing_type)
+                VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (serial, full_name, phone, p_phone, gid, g_row["branch_id"], g_row["billing_type"] or "monthly"),
+            )
+            stu_id = cur_s.lastrowid
+            username = serial
             cur = con.execute(
                 """INSERT INTO users (full_name, username, email, password_hash, role, phone, student_id, permissions_json, is_active, twofa_dismissed)
                 VALUES (?, ?, ?, ?, 'student', ?, ?, ?, 1, 1)""",
@@ -570,8 +575,9 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
             )
             uid = cur.lastrowid
             tok, _ = self._create_session(con, uid, pending_2fa=0)
-            log_security_event(con, {"id": uid, "username": username}, "student_registered", f"إنشاء حساب طالب: {full_name} ({username})", self._client_ip())
+            log_security_event(con, {"id": uid, "username": username}, "student_registered", f"تسجيل طالب جديد في مجموعة {g_row['name']} وتوليد الكود التلقائي {serial}: {full_name}", self._client_ip())
             con.commit()
+            self._flash(tok, "success", f"تم إنشاء حسابك بنجاح! كود الطالب التلقائي الخاص بك هو: {serial} (احتفظ به لتسجيل دخول ولي الأمر).")
             return self._redirect("/portal/student", [("Set-Cookie", f"ss_session={tok}; Path=/; Max-Age={86400*7}; HttpOnly; SameSite=Lax")])
 
         code_inp = self._get_field(fields, "student_code").upper()

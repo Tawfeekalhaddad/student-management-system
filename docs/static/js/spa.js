@@ -599,12 +599,24 @@
         return 'security_2fa';
     }
 
+    function populateRegisterGroups() {
+        const sel = document.getElementById('regGroupSelect');
+        if (!sel) return;
+        const prev = sel.value;
+        sel.innerHTML = `<option value="">-- اختر مجموعتك الدراسية --</option>` + DB.groups.map((g) => {
+            const br = byId(DB.branches, g.branch_id);
+            return `<option value="${g.id}">${esc(g.name)}${br ? ` (${esc(br.name)})` : ''}</option>`;
+        }).join('');
+        if (prev && DB.groups.some((g) => String(g.id) === String(prev))) sel.value = prev;
+    }
+
     function render() {
         applySiteAppearance();
         const user = getAuthUser();
         const loginView = document.getElementById('loginView');
         const appShell = document.getElementById('appShell');
         if (!user) {
+            populateRegisterGroups();
             loginView.classList.remove('d-none');
             appShell.classList.add('d-none');
             return;
@@ -2178,21 +2190,26 @@
             authAlert.classList.add('d-none');
         });
         tabReg.addEventListener('click', () => {
+            populateRegisterGroups();
             tabReg.classList.add('active'); tabLogin.classList.remove('active');
             regPane.classList.remove('d-none'); loginPane.classList.add('d-none');
             authAlert.classList.add('d-none');
         });
 
-        // Update helper hint when switching Student / Parent in Registration
+        // Toggle Group dropdown (Student) vs Mandatory Student Code (Parent)
         document.querySelectorAll('input[name="reg_role"]').forEach((r) => {
             r.addEventListener('change', () => {
                 const isParent = r.value === 'parent' && r.checked;
-                const hint = document.getElementById('regCodeHint');
-                if (hint) {
-                    hint.textContent = isParent
-                        ? 'كود الطالب إجباري لربط حساب ولي الأمر مباشرة بحضور ودرجات وفواتير الطالب.'
-                        : 'كود الطالب إجباري ويجب أن يكون صادراً من إدارة المنصة حسب مجموعتك.';
-                }
+                const grpWrap = document.getElementById('regGroupWrap');
+                const grpSel = document.getElementById('regGroupSelect');
+                const parWrap = document.getElementById('regParentCodeWrap');
+                const parCode = document.getElementById('regMandatoryCode');
+                const pPhoneWrap = document.getElementById('regParentPhoneWrap');
+                if (grpWrap) grpWrap.classList.toggle('d-none', isParent);
+                if (pPhoneWrap) pPhoneWrap.classList.toggle('d-none', isParent);
+                if (parWrap) parWrap.classList.toggle('d-none', !isParent);
+                if (grpSel) grpSel.required = !isParent;
+                if (parCode) parCode.required = isParent;
             });
         });
 
@@ -2212,7 +2229,7 @@
             render();
         });
 
-        // Self-Registration (ONLY Student & Parent — MANDATORY Student Code for BOTH!)
+        // Self-Registration: Student selects Group -> System auto-generates Code! Parent enters Student Code!
         document.getElementById('registerForm').addEventListener('submit', (e) => {
             e.preventDefault();
             const cfg = getSettings();
@@ -2221,42 +2238,50 @@
             if (role !== 'student' && role !== 'parent') return showAuthAlert('danger', 'التسجيل الذاتي متاح للطلاب وأولياء الأمور فقط.');
             if (role === 'student' && !cfg.allow_student_reg) return showAuthAlert('warning', 'التسجيل الذاتي للطلاب متوقف حالياً من إدارة المنصة.');
             if (role === 'parent' && !cfg.allow_parent_reg) return showAuthAlert('warning', 'التسجيل الذاتي لأولياء الأمور متوقف حالياً من إدارة المنصة.');
-            const stuCode = document.getElementById('regMandatoryCode').value.trim().toUpperCase();
+
             const name = document.getElementById('regName').value.trim();
             const email = document.getElementById('regEmail').value.trim().toLowerCase();
             const password = document.getElementById('regPass').value;
             const phone = document.getElementById('regPhone').value.trim();
 
-            if (!stuCode) return showAuthAlert('danger', 'كود الطالب إجباري لإتمام إنشاء الحساب.');
             if (DB.users.some((x) => x.email.toLowerCase() === email)) {
                 return showAuthAlert('danger', 'هذا البريد الإلكتروني مسجل بالفعل.');
             }
 
-            const stu = DB.students.find((s) => (s.serial_number || '').toUpperCase() === stuCode);
-            if (!stu) {
-                return showAuthAlert('danger', `كود الطالب «${stuCode}» غير مسجّل في المنصة. اطلب كودك من السكرتارية أو الأستاذة نجوان.`);
-            }
-
             if (role === 'student') {
-                if (DB.users.some((u) => u.role === 'student' && Number(u.student_id) === stu.id)) {
-                    return showAuthAlert('danger', `هذا الكود (${stuCode}) مربوط بالفعل بحساب طالب آخر. قم بتسجيل الدخول مباشرة.`);
-                }
+                const gid = Number(document.getElementById('regGroupSelect').value || 0);
+                const grp = byId(DB.groups, gid);
+                if (!grp) return showAuthAlert('danger', 'اختيار المجموعة إجباري لإنشاء حساب الطالب.');
+                const parentPhone = (document.getElementById('regParentPhone')?.value || '').trim();
+                const serial = generateGroupStudentCode(grp.id);
+                const stuId = nextId(DB.students);
+                DB.students.unshift({
+                    id: stuId, serial_number: serial, name, phone, parent_phone: parentPhone,
+                    group_id: grp.id, branch_id: grp.branch_id || 1,
+                    billing_type: grp.billing_type || 'monthly', discount_type: 'none', discount_value: 0,
+                });
                 const newUser = {
-                    id: nextId(DB.users), full_name: name || stu.name, username: stu.serial_number, email, password,
-                    role: 'student', phone, student_id: stu.id,
+                    id: nextId(DB.users), full_name: name, username: serial, email, password,
+                    role: 'student', phone, student_id: stuId,
                     permissions: [...ROLE_PRESETS.student.permissions], is_active: 1, totp_enabled: 0,
                 };
                 DB.users.push(newUser);
                 setAuthUser(newUser);
-                addLog('student_registered', `تفعيل حساب طالب بالكود ${stu.serial_number}: ${newUser.full_name}`);
+                addLog('student_registered', `تسجيل طالب جديد في مجموعة ${grp.name} وتوليد كود تلقائي ${serial}: ${name}`);
                 saveDB();
                 location.hash = '#student_portal';
                 render();
-                showToast('success', `تم تفعيل حسابك وربطه بالكود ${stu.serial_number} بنجاح!`);
+                showToast('success', `تم تسجيلك بنجاح! كود الطالب التلقائي الخاص بك هو: ${serial}`);
                 return;
             }
 
             // Parent Registration -> mandatory student code!
+            const stuCode = document.getElementById('regMandatoryCode').value.trim().toUpperCase();
+            if (!stuCode) return showAuthAlert('danger', 'كود الطالب إجباري لإنشاء حساب ولي الأمر.');
+            const stu = DB.students.find((s) => (s.serial_number || '').toUpperCase() === stuCode);
+            if (!stu) {
+                return showAuthAlert('danger', `كود الطالب «${stuCode}» غير مسجّل في المنصة. اطلب الكود الصادر تلقائياً للطالب.`);
+            }
             const newParent = {
                 id: nextId(DB.users), full_name: name, username: email.split('@')[0], email, password,
                 role: 'parent', phone, linked_student_ids: [stu.id],

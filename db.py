@@ -2,7 +2,7 @@ import json
 import os
 import sqlite3
 from datetime import datetime
-from security import ALL_PERMISSIONS, hash_password
+from security import ALL_PERMISSIONS, PERMISSION_PRESETS, hash_password
 
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "student_system.db")
 
@@ -215,6 +215,9 @@ def init_db():
             password_hash TEXT NOT NULL,
             role TEXT DEFAULT 'custom',
             branch_id INTEGER REFERENCES branches(id) ON DELETE SET NULL,
+            phone TEXT DEFAULT '',
+            student_id INTEGER REFERENCES students(id) ON DELETE SET NULL,
+            linked_student_ids_json TEXT DEFAULT '[]',
             permissions_json TEXT DEFAULT '[]',
             is_active INTEGER DEFAULT 1,
             totp_secret TEXT DEFAULT '',
@@ -456,13 +459,17 @@ def seed_demo_data(con: sqlite3.Connection):
         ],
     )
 
-    # 12. المستخدمون
+    # 12. المستخدمون (المسؤول + السكرتير + المعلم + الطالب + ولي الأمر)
     cur.executemany(
-        "INSERT INTO users (full_name, username, email, password_hash, role, branch_id, permissions_json, is_active, twofa_dismissed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        """INSERT INTO users
+        (full_name, username, email, password_hash, role, branch_id, phone, student_id, linked_student_ids_json, permissions_json, is_active, twofa_dismissed)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         [
-            ("الأستاذة نجوان", "demo", "demo@student.local", hash_password("demo123"), "owner", None, json.dumps(ALL_PERMISSIONS), 1, 1),
-            ("أ. طارق المنصور", "tarek", "tarek@student.local", hash_password("tarek123"), "branch_manager", 1, json.dumps([p for p in ALL_PERMISSIONS if not p.startswith("users.")]), 1, 1),
-            ("محاسب المركز", "acc", "acc@student.local", hash_password("acc123"), "accountant", None, json.dumps(["dashboard.view", "branches.view", "students.view", "teachers.view", "finance.view", "finance.create", "payouts.view", "payouts.create", "reports.view"]), 1, 1),
+            ("الأستاذة نجوان", "admin", "admin@nagwan.edu", hash_password("admin123"), "owner", None, "01012345678", None, "[]", json.dumps(PERMISSION_PRESETS["owner"]["permissions"]), 1, 1),
+            ("سارة السكرتيرة", "sec", "sec@nagwan.edu", hash_password("sec123"), "secretary", 1, "01009998877", None, "[]", json.dumps(PERMISSION_PRESETS["secretary"]["permissions"]), 1, 1),
+            ("أ. منى السعيد (معلم)", "teacher", "teacher@nagwan.edu", hash_password("teach123"), "teacher", 1, "01098765432", None, "[]", json.dumps(PERMISSION_PRESETS["teacher"]["permissions"]), 1, 1),
+            ("يوسف محمد علي", "STU-1001", "student@nagwan.edu", hash_password("stu123"), "student", 1, "01020001101", 1, "[]", json.dumps(PERMISSION_PRESETS["student"]["permissions"]), 1, 1),
+            ("ولي أمر يوسف وأحمد", "parent1", "parent@nagwan.edu", hash_password("par123"), "parent", None, "01010001101", None, "[1, 5]", json.dumps(PERMISSION_PRESETS["parent"]["permissions"]), 1, 1),
         ],
     )
 

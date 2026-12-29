@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h5>{{ 'بوابة الطالب — ' + user.full_name if mode == 'student' else 'بوابة متابعة ولي الأمر — ' + user.full_name }}</h5>
+        <small>{{ 'متابعة فورية للحضور والدرجات والجدول والفواتير' if mode == 'student' else 'مربوطة تلقائياً بحضور ودرجات وفواتير الأبناء (' + (cards|length|string) + ' طالب)' }}</small>
+    </div>
+    {% if mode == 'parent' %}
+    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#linkChildModal">
+        <i class="fas fa-link me-1"></i> ربط طالب إضافي بكود
+    </button>
+    {% endif %}
+</div>
+
+{% for c in cards %}
+<div class="card mb-4">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 pb-3 mb-3 border-bottom">
+            <div class="d-flex align-items-center gap-3">
+                <div class="avatar-placeholder" style="width:60px;height:60px;font-size:1.4rem">{{ c.student.name[0] }}</div>
+                <div>
+                    <h5 class="fw-bold mb-1">{{ c.student.name }}</h5>
+                    <span class="badge badge-soft-navy">{{ c.student.serial_number }}</span>
+                    <span class="badge badge-soft-primary ms-1">{{ c.student.group_name or 'بدون مجموعة' }}</span>
+                    <span class="badge badge-soft-success ms-1">{{ c.student.branch_name or '' }}</span>
+                </div>
+            </div>
+            <div class="d-flex gap-2 align-items-center">
+                <button type="button" class="btn btn-sm btn-outline-primary" data-barcode-code="{{ c.student.serial_number }}" data-barcode-label="{{ c.student.name }}" data-barcode-sub="{{ c.student.group_name or '' }}">
+                    <i class="fas fa-barcode me-1"></i> عرض الباركود
+                </button>
+                <span class="badge {{ 'badge-soft-danger' if c.outstanding > 0 else 'badge-soft-success' }} px-3 py-2">
+                    {{ ('متبقي: ' + (c.outstanding|money)) if c.outstanding > 0 else 'خالص السداد ✓' }}
+                </span>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3"><div class="p-3 rounded-3 text-center" style="background:var(--success-soft)"><div class="fw-bold fs-4 text-success">{{ c.att_counts.present }}</div><small class="text-muted">مرات الحضور</small></div></div>
+            <div class="col-6 col-md-3"><div class="p-3 rounded-3 text-center" style="background:var(--danger-soft)"><div class="fw-bold fs-4 text-danger">{{ c.att_counts.absent }}</div><small class="text-muted">مرات الغياب</small></div></div>
+            <div class="col-6 col-md-3"><div class="p-3 rounded-3 text-center" style="background:var(--warning-soft)"><div class="fw-bold fs-4 text-warning">{{ c.att_counts.excused }}</div><small class="text-muted">غياب بعذر</small></div></div>
+            <div class="col-6 col-md-3"><div class="p-3 rounded-3 text-center" style="background:var(--info-soft)"><div class="fw-bold fs-4" style="color:var(--navy-700)">{{ c.grades|length }}</div><small class="text-muted">امتحانات مُقيّمة</small></div></div>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-lg-6">
+                <h6 class="fw-bold mb-2"><i class="fas fa-star me-1 text-warning"></i> سجل درجات الامتحانات</h6>
+                <div class="table-responsive"><table class="table table-sm">
+                    <thead><tr><th>الامتحان</th><th>التاريخ</th><th>الدرجة</th><th>النتيجة</th></tr></thead>
+                    <tbody>
+                    {% for g in c.grades %}
+                        <tr><td class="fw-bold">{{ g.exam_name }}</td><td class="small text-muted">{{ g.exam_date }}</td><td><strong>{{ g.grade }}</strong> / {{ g.max_grade }}</td><td><span class="badge {{ 'badge-soft-success' if g.grade >= g.pass_grade else 'badge-soft-danger' }}">{{ 'ناجح' if g.grade >= g.pass_grade else 'راسب' }}</span></td></tr>
+                    {% else %}
+                        <tr><td colspan="4" class="text-center text-muted py-3">لا توجد درجات مسجلة بعد</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table></div>
+            </div>
+            <div class="col-lg-6">
+                <h6 class="fw-bold mb-2"><i class="fas fa-clipboard-check me-1 text-success"></i> سجل الحضور والغياب</h6>
+                <div class="table-responsive"><table class="table table-sm">
+                    <thead><tr><th>المحاضرة</th><th>التاريخ</th><th>الحالة</th></tr></thead>
+                    <tbody>
+                    {% for a in c.attendance %}
+                        <tr><td>{{ a.title }}</td><td class="small text-muted">{{ a.lecture_date }}</td><td><span class="badge {{ 'badge-soft-success' if a.status == 'present' else ('badge-soft-warning' if a.status == 'excused' else ('badge-soft-primary' if a.status == 'compensatory' else 'badge-soft-danger')) }}">{{ 'حاضر' if a.status == 'present' else ('معذور' if a.status == 'excused' else ('تعويضي' if a.status == 'compensatory' else 'غائب')) }}</span></td></tr>
+                    {% else %}
+                        <tr><td colspan="3" class="text-center text-muted py-3">لا توجد سجلات حضور بعد</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table></div>
+            </div>
+            <div class="col-lg-6">
+                <h6 class="fw-bold mb-2"><i class="fas fa-calendar-week me-1 text-primary"></i> مواعيد الحصص الأسبوعية</h6>
+                <div class="d-flex flex-wrap gap-2">
+                {% for sc in c.schedules %}
+                    <span class="badge badge-soft-primary py-2 px-3">{{ days_ar[sc.day_of_week] }} · {{ sc.start_time }} - {{ sc.end_time }}</span>
+                {% else %}
+                    <span class="text-muted small">لم تُجدول حصص بعد</span>
+                {% endfor %}
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <h6 class="fw-bold mb-2"><i class="fas fa-coins me-1 text-success"></i> الفواتير والاشتراكات</h6>
+                <div class="table-responsive"><table class="table table-sm">
+                    <thead><tr><th>الفاتورة</th><th>الفترة</th><th>المدفوع / الصافي</th><th>الحالة</th></tr></thead>
+                    <tbody>
+                    {% for i in c.invoices %}
+                        <tr><td><code>{{ i.invoice_number }}</code></td><td>{{ i.billing_period }}</td><td>{{ i.paid_amount|money }} / {{ i.net_amount|money }}</td><td><span class="badge {{ 'badge-soft-success' if i.status == 'paid' else ('badge-soft-warning' if i.status == 'partial' else 'badge-soft-danger') }}">{{ 'مسددة' if i.status == 'paid' else ('جزئية' if i.status == 'partial' else 'غير مسددة') }}</span></td></tr>
+                    {% else %}
+                        <tr><td colspan="4" class="text-center text-muted py-2">لا توجد فواتير</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="alert alert-info">لا يوجد طلاب مربوطون بهذا الحساب بعد.</div>
+{% endfor %}
+
+{% if mode == 'parent' %}
+<div class="modal fade" id="linkChildModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fw-bold">ربط طالب بكود</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form method="POST" action="/portal/parent/link">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <div class="modal-body">
+                    <label class="form-label">كود الطالب *</label>
+                    <input type="text" name="student_code" class="form-control" placeholder="مثال: STU-1001" required>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button><button type="submit" class="btn btn-primary">ربط</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

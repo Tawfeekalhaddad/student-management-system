@@ -26,60 +26,56 @@
     </div>
 
     <nav class="sidebar-nav">
+        {% if has_perm('student_portal.view') or has_perm('parent_portal.view') %}
+        <div class="nav-section-label">بوابتي الخاصة</div>
+        {% if has_perm('student_portal.view') %}
+        <a href="/portal/student" class="nav-link {{ 'active' if active_page == 'student_portal' else '' }}">
+            <i class="fas fa-user-graduate"></i><span>بوابة الطالب</span>
+        </a>
+        {% endif %}
+        {% if has_perm('parent_portal.view') %}
+        <a href="/portal/parent" class="nav-link {{ 'active' if active_page == 'parent_portal' else '' }}">
+            <i class="fas fa-people-roof"></i><span>بوابة ولي الأمر</span>
+        </a>
+        {% endif %}
+        {% endif %}
+
+        {% if has_perm('dashboard.view') %}
         <div class="nav-section-label">الرئيسية</div>
         <a href="/dashboard" class="nav-link {{ 'active' if active_page == 'dashboard' else '' }}">
             <i class="fas fa-gauge-high"></i><span>لوحة التحكم</span>
         </a>
+        {% endif %}
 
+        {% if has_perm('branches.view') or has_perm('groups.view') or has_perm('students.view') or has_perm('teachers.view') or has_perm('rooms.view') or has_perm('schedule.view') %}
         <div class="nav-section-label">إدارة المركز</div>
-        <a href="/branches" class="nav-link {{ 'active' if active_page == 'branches' else '' }}">
-            <i class="fas fa-building"></i><span>الفروع والملخص</span>
-        </a>
-        <a href="/groups" class="nav-link {{ 'active' if active_page == 'groups' else '' }}">
-            <i class="fas fa-users"></i><span>المجموعات</span>
-        </a>
-        <a href="/students" class="nav-link {{ 'active' if active_page == 'students' else '' }}">
-            <i class="fas fa-user-graduate"></i><span>الطلاب</span>
-        </a>
-        <a href="/teachers" class="nav-link {{ 'active' if active_page == 'teachers' else '' }}">
-            <i class="fas fa-chalkboard-user"></i><span>المدرسون</span>
-        </a>
-        <a href="/rooms" class="nav-link {{ 'active' if active_page == 'rooms' else '' }}">
-            <i class="fas fa-door-open"></i><span>القاعات</span>
-        </a>
-        <a href="/schedule" class="nav-link {{ 'active' if active_page == 'schedule' else '' }}">
-            <i class="fas fa-calendar-week"></i><span>الجدول الأسبوعي</span>
-        </a>
+        {% if has_perm('branches.view') %}<a href="/branches" class="nav-link {{ 'active' if active_page == 'branches' else '' }}"><i class="fas fa-building"></i><span>الفروع والملخص</span></a>{% endif %}
+        {% if has_perm('groups.view') %}<a href="/groups" class="nav-link {{ 'active' if active_page == 'groups' else '' }}"><i class="fas fa-users"></i><span>المجموعات</span></a>{% endif %}
+        {% if has_perm('students.view') %}<a href="/students" class="nav-link {{ 'active' if active_page == 'students' else '' }}"><i class="fas fa-user-graduate"></i><span>الطلاب</span></a>{% endif %}
+        {% if has_perm('teachers.view') %}<a href="/teachers" class="nav-link {{ 'active' if active_page == 'teachers' else '' }}"><i class="fas fa-chalkboard-user"></i><span>المدرسون</span></a>{% endif %}
+        {% if has_perm('rooms.view') %}<a href="/rooms" class="nav-link {{ 'active' if active_page == 'rooms' else '' }}"><i class="fas fa-door-open"></i><span>القاعات</span></a>{% endif %}
+        {% if has_perm('schedule.view') %}<a href="/schedule" class="nav-link {{ 'active' if active_page == 'schedule' else '' }}"><i class="fas fa-calendar-week"></i><span>الجدول الأسبوعي</span></a>{% endif %}
+        {% endif %}
 
+        {% if has_perm('attendance.view') or has_perm('exams.view') or has_perm('grades.view') %}
         <div class="nav-section-label">الحضور والامتحانات</div>
-        <a href="/attendance" class="nav-link {{ 'active' if active_page == 'attendance' else '' }}">
-            <i class="fas fa-clipboard-check"></i><span>تسجيل الحضور</span>
-        </a>
-        <a href="/exams" class="nav-link {{ 'active' if active_page == 'exams' else '' }}">
-            <i class="fas fa-file-lines"></i><span>الامتحانات</span>
-        </a>
-        <a href="/grades" class="nav-link {{ 'active' if active_page == 'grades' else '' }}">
-            <i class="fas fa-star"></i><span>الدرجات</span>
-        </a>
+        {% if has_perm('attendance.view') %}<a href="/attendance" class="nav-link {{ 'active' if active_page == 'attendance' else '' }}"><i class="fas fa-clipboard-check"></i><span>تسجيل الحضور</span></a>{% endif %}
+        {% if has_perm('exams.view') %}<a href="/exams" class="nav-link {{ 'active' if active_page == 'exams' else '' }}"><i class="fas fa-file-lines"></i><span>الامتحانات</span></a>{% endif %}
+        {% if has_perm('grades.view') %}<a href="/grades" class="nav-link {{ 'active' if active_page == 'grades' else '' }}"><i class="fas fa-star"></i><span>الدرجات</span></a>{% endif %}
+        {% endif %}
 
+        {% if has_perm('finance.view') or has_perm('payouts.view') %}
         <div class="nav-section-label">المالية والمستحقات</div>
-        <a href="/finance" class="nav-link {{ 'active' if active_page == 'finance' else '' }}">
-            <i class="fas fa-coins"></i><span>المالية والتحصيل</span>
-        </a>
-        <a href="/payouts" class="nav-link {{ 'active' if active_page == 'payouts' else '' }}">
-            <i class="fas fa-hand-holding-dollar"></i><span>مستحقات المدرسين</span>
-        </a>
+        {% if has_perm('finance.view') %}<a href="/finance" class="nav-link {{ 'active' if active_page == 'finance' else '' }}"><i class="fas fa-coins"></i><span>المالية والتحصيل</span></a>{% endif %}
+        {% if has_perm('payouts.view') %}<a href="/payouts" class="nav-link {{ 'active' if active_page == 'payouts' else '' }}"><i class="fas fa-hand-holding-dollar"></i><span>مستحقات المدرسين</span></a>{% endif %}
+        {% endif %}
 
+        {% if has_perm('reports.view') or has_perm('users.view') or has_perm('security.view') %}
         <div class="nav-section-label">التقارير والإدارة</div>
-        <a href="/reports" class="nav-link {{ 'active' if active_page == 'reports' else '' }}">
-            <i class="fas fa-chart-column"></i><span>التقارير والإحصائيات</span>
-        </a>
-        <a href="/users" class="nav-link {{ 'active' if active_page == 'users' else '' }}">
-            <i class="fas fa-user-shield"></i><span>المستخدمون والصلاحيات</span>
-        </a>
-        <a href="/security/logs" class="nav-link {{ 'active' if active_page == 'security_logs' else '' }}">
-            <i class="fas fa-shield-halved"></i><span>سجل الحماية</span>
-        </a>
+        {% if has_perm('reports.view') %}<a href="/reports" class="nav-link {{ 'active' if active_page == 'reports' else '' }}"><i class="fas fa-chart-column"></i><span>التقارير والإحصائيات</span></a>{% endif %}
+        {% if has_perm('users.view') %}<a href="/users" class="nav-link {{ 'active' if active_page == 'users' else '' }}"><i class="fas fa-user-shield"></i><span>المستخدمون والصلاحيات</span></a>{% endif %}
+        {% if has_perm('security.view') %}<a href="/security/logs" class="nav-link {{ 'active' if active_page == 'security_logs' else '' }}"><i class="fas fa-shield-halved"></i><span>سجل الحماية</span></a>{% endif %}
+        {% endif %}
 
         <div class="nav-section-label">الحساب</div>
         <a href="/security/2fa" class="nav-link {{ 'active' if active_page == 'security_2fa' else '' }}">
@@ -88,9 +84,11 @@
     </nav>
 
     <div class="sidebar-footer d-flex flex-column gap-2">
+        {% if user and user.role == 'owner' %}
         <button type="button" class="btn btn-sm btn-outline-warning w-100 fw-bold" data-bs-toggle="modal" data-bs-target="#wipeAllDataModal">
             <i class="fas fa-broom me-1"></i> مسح كافة البيانات
         </button>
+        {% endif %}
         <form method="POST" action="/logout">
             <input type="hidden" name="_csrf" value="{{ csrf_token }}">
             <button type="submit" class="btn-logout">

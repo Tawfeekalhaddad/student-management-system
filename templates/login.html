@@ -13,11 +13,11 @@
 </head>
 <body class="auth-body">
 
-<div class="auth-card">
+<div class="auth-card" style="max-width:480px">
     <div class="auth-logo"><i class="fas fa-dna"></i></div>
     <h4 class="text-center fw-bold mb-1" style="color:var(--navy-900)">الأحياء والعلوم المتكاملة</h4>
-    <p class="text-center text-muted small mb-4">
-        {{ 'أدخل رمز المصادقة الثنائية (2FA) للمتابعة' if pending_2fa else 'منصة الأستاذة نجوان — سجّل الدخول لإدارة الفروع والطلاب والمالية' }}
+    <p class="text-center text-muted small mb-3">
+        {{ 'أدخل رمز المصادقة الثنائية (2FA) للمتابعة' if pending_2fa else 'منصة الأستاذة نجوان — بوابة الإدارة والمعلمين والطلاب وأولياء الأمور' }}
     </p>
 
     {% for kind, msg in flashes %}
@@ -28,41 +28,91 @@
     <form method="POST" action="/login/2fa">
         <div class="mb-3">
             <label class="form-label">رمز التحقق (6 أرقام أو رمز استرداد)</label>
-            <input type="text" name="code" class="form-control text-center fw-bold" placeholder="123456" autofocus required>
+            <input type="text" name="code" class="form-control text-center fw-bold" placeholder="000000" autofocus required>
         </div>
-        <button type="submit" class="btn btn-primary w-100 py-2">
-            <i class="fas fa-shield-halved me-1"></i> تأكيد الدخول
-        </button>
+        <button type="submit" class="btn btn-primary w-100 py-2"><i class="fas fa-shield-halved me-1"></i> تأكيد الدخول</button>
     </form>
     {% else %}
-    <form method="POST" action="/login">
-        <div class="mb-3">
-            <label class="form-label" for="identifier">البريد الإلكتروني أو اسم المستخدم</label>
-            <input type="text" id="identifier" name="identifier" class="form-control" placeholder="demo@student.local" required autofocus>
-        </div>
-        <div class="mb-4">
-            <label class="form-label" for="password">كلمة المرور</label>
-            <input type="password" id="password" name="password" class="form-control" placeholder="••••••••" required>
-        </div>
-        <button type="submit" class="btn btn-primary w-100 py-2">
-            <i class="fas fa-right-to-bracket me-1"></i> تسجيل الدخول
-        </button>
-    </form>
+    <ul class="nav nav-pills nav-fill gap-2 mb-3 p-1 rounded-3" style="background:var(--bg-subtle)">
+        <li class="nav-item"><button type="button" class="nav-link active py-2 small fw-bold" id="srvTabLogin"><i class="fas fa-right-to-bracket me-1"></i> تسجيل الدخول</button></li>
+        <li class="nav-item"><button type="button" class="nav-link py-2 small fw-bold" id="srvTabReg"><i class="fas fa-user-plus me-1"></i> حساب جديد (طالب / ولي أمر)</button></li>
+    </ul>
 
-    <div class="demo-box">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-            <span class="small fw-bold" style="color:var(--navy-900)"><i class="fas fa-bolt text-warning me-1"></i> بيانات الحساب التجريبي</span>
-            <button type="button" class="btn btn-sm btn-accent py-1 px-2" data-fill-demo-email="demo@student.local" data-fill-demo-pass="demo123">
-                تعبئة تلقائية
-            </button>
+    <div id="srvLoginPane">
+        <form method="POST" action="/login">
+            <div class="mb-3">
+                <label class="form-label" for="identifier">البريد الإلكتروني أو اسم المستخدم أو كود الطالب</label>
+                <input type="text" id="identifier" name="identifier" class="form-control" placeholder="admin@nagwan.edu" required autofocus>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="password">كلمة المرور</label>
+                <input type="password" id="password" name="password" class="form-control" placeholder="••••••••" required>
+            </div>
+            <button type="submit" class="btn btn-primary w-100 py-2"><i class="fas fa-right-to-bracket me-1"></i> دخول للمنصة</button>
+        </form>
+        <div class="demo-box">
+            <div class="small fw-bold mb-2" style="color:var(--navy-900)"><i class="fas fa-bolt text-success me-1"></i> تجربة سريعة لكل صلاحية:</div>
+            <div class="d-flex flex-wrap gap-1 mb-2">
+                <button type="button" class="btn btn-sm btn-primary py-1 px-2" data-fill-demo-email="admin@nagwan.edu" data-fill-demo-pass="admin123">المسؤول</button>
+                <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2" data-fill-demo-email="sec@nagwan.edu" data-fill-demo-pass="sec123">السكرتير</button>
+                <button type="button" class="btn btn-sm btn-outline-success py-1 px-2" data-fill-demo-email="teacher@nagwan.edu" data-fill-demo-pass="teach123">المعلم</button>
+                <button type="button" class="btn btn-sm btn-outline-dark py-1 px-2" data-fill-demo-email="student@nagwan.edu" data-fill-demo-pass="stu123">الطالب</button>
+                <button type="button" class="btn btn-sm btn-accent py-1 px-2" data-fill-demo-email="parent@nagwan.edu" data-fill-demo-pass="par123">ولي الأمر</button>
+            </div>
+            <div class="small text-muted" style="font-size:0.74rem">حسابات الإدارة والسكرتارية والمعلمين تُنشأ من لوحة المسؤول فقط.</div>
         </div>
-        <div class="demo-cred-row"><span class="text-muted">المستخدم:</span><code>demo@student.local</code></div>
-        <div class="demo-cred-row"><span class="text-muted">كلمة المرور:</span><code>demo123</code></div>
+    </div>
+
+    <div id="srvRegPane" class="d-none">
+        <div class="alert alert-success small py-2 mb-3">التسجيل الذاتي متاح <strong>للطلاب وأولياء الأمور فقط</strong> مع ربط تلقائي بالحضور والدرجات.</div>
+        <form method="POST" action="/register">
+            <div class="mb-2">
+                <label class="form-label">نوع الحساب *</label>
+                <div class="d-flex gap-2">
+                    <label class="btn btn-outline-primary btn-sm flex-fill fw-bold"><input type="radio" name="role" value="student" checked class="form-check-input me-1"> طالب</label>
+                    <label class="btn btn-outline-success btn-sm flex-fill fw-bold"><input type="radio" name="role" value="parent" class="form-check-input me-1"> ولي أمر</label>
+                </div>
+            </div>
+            <div class="row g-2 mb-2">
+                <div class="col-6"><label class="form-label">الاسم الكامل *</label><input type="text" name="full_name" class="form-control" required></div>
+                <div class="col-6"><label class="form-label">البريد الإلكتروني *</label><input type="email" name="email" class="form-control" required></div>
+            </div>
+            <div class="row g-2 mb-2">
+                <div class="col-6"><label class="form-label">كلمة المرور *</label><input type="password" name="password" class="form-control" minlength="4" required></div>
+                <div class="col-6"><label class="form-label">رقم الهاتف *</label><input type="text" name="phone" class="form-control" required></div>
+            </div>
+            <div id="srvStuFields" class="row g-2 mb-3">
+                <div class="col-6"><label class="form-label">كود الطالب (إن وجد)</label><input type="text" name="student_code" class="form-control" placeholder="STU-1001"></div>
+                <div class="col-6"><label class="form-label">هاتف ولي الأمر</label><input type="text" name="parent_phone" class="form-control" placeholder="010..."></div>
+            </div>
+            <div id="srvParFields" class="mb-3 d-none">
+                <label class="form-label">ربط بالطالب (كود الطالب أو هاتف ولي الأمر المسجّل) *</label>
+                <input type="text" name="link_key" class="form-control" placeholder="STU-1001 أو 01010001101">
+            </div>
+            <button type="submit" class="btn btn-primary w-100 py-2"><i class="fas fa-user-check me-1"></i> إنشاء الحساب والدخول</button>
+        </form>
     </div>
     {% endif %}
 </div>
 
 <script src="/static/js/bootstrap.bundle.min.js"></script>
 <script src="/static/js/app.js"></script>
+<script>
+document.getElementById('srvTabLogin')?.addEventListener('click', function () {
+    this.classList.add('active'); document.getElementById('srvTabReg').classList.remove('active');
+    document.getElementById('srvLoginPane').classList.remove('d-none'); document.getElementById('srvRegPane').classList.add('d-none');
+});
+document.getElementById('srvTabReg')?.addEventListener('click', function () {
+    this.classList.add('active'); document.getElementById('srvTabLogin').classList.remove('active');
+    document.getElementById('srvRegPane').classList.remove('d-none'); document.getElementById('srvLoginPane').classList.add('d-none');
+});
+document.querySelectorAll('input[name="role"]').forEach(function (r) {
+    r.addEventListener('change', function () {
+        var isP = r.value === 'parent' && r.checked;
+        document.getElementById('srvStuFields').classList.toggle('d-none', isP);
+        document.getElementById('srvParFields').classList.toggle('d-none', !isP);
+    });
+});
+</script>
 </body>
 </html>

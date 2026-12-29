@@ -104,6 +104,8 @@ PERMISSION_MODULES = [
     ("reports", "التقارير", ["view"]),
     ("users", "المستخدمون والصلاحيات", ["view", "create", "edit", "delete"]),
     ("security", "سجل الحماية", ["view"]),
+    ("student_portal", "بوابة الطالب", ["view"]),
+    ("parent_portal", "بوابة ولي الأمر", ["view"]),
 ]
 
 ALL_PERMISSIONS = [
@@ -112,50 +114,41 @@ ALL_PERMISSIONS = [
 
 PERMISSION_PRESETS = {
     "owner": {
-        "label": "مالك النظام (كامل الصلاحيات)",
-        "permissions": ALL_PERMISSIONS,
+        "label": "المسؤول (الأستاذة نجوان - كامل الصلاحيات)",
+        "permissions": [p for p in ALL_PERMISSIONS if not p.startswith("student_portal.") and not p.startswith("parent_portal.")],
     },
-    "branch_manager": {
-        "label": "مدير فرع",
+    "secretary": {
+        "label": "السكرتير (شؤون الطلاب والتحصيل)",
         "permissions": [
-            p for p in ALL_PERMISSIONS
-            if not p.startswith("users.") and not p.startswith("security.") and p != "branches.delete"
+            "dashboard.view",
+            "groups.view", "groups.create", "groups.edit",
+            "students.view", "students.create", "students.edit",
+            "rooms.view",
+            "schedule.view", "schedule.create", "schedule.edit",
+            "attendance.view", "attendance.create", "attendance.edit",
+            "finance.view", "finance.create", "finance.edit",
         ],
     },
-    "reception": {
-        "label": "استقبال وشؤون طلاب",
+    "teacher": {
+        "label": "المعلم / المساعد",
         "permissions": [
             "dashboard.view",
             "groups.view",
-            "students.view", "students.create", "students.edit",
-            "schedule.view",
-            "attendance.view", "attendance.create",
-            "finance.view", "finance.create",
-        ],
-    },
-    "accountant": {
-        "label": "محاسب مالي",
-        "permissions": [
-            "dashboard.view",
-            "branches.view",
             "students.view",
-            "teachers.view",
-            "finance.view", "finance.create", "finance.edit",
-            "payouts.view", "payouts.create",
+            "schedule.view",
+            "attendance.view", "attendance.create", "attendance.edit",
+            "exams.view", "exams.create", "exams.edit",
+            "grades.view", "grades.create", "grades.edit",
             "reports.view",
         ],
     },
-    "teacher_assistant": {
-        "label": "مساعد مدرس (حضور وامتحانات)",
-        "permissions": [
-            "dashboard.view",
-            "groups.view",
-            "students.view",
-            "schedule.view",
-            "attendance.view", "attendance.create",
-            "exams.view", "exams.create", "exams.edit",
-            "grades.view", "grades.create",
-        ],
+    "student": {
+        "label": "طالب (بوابة الطالب)",
+        "permissions": ["student_portal.view"],
+    },
+    "parent": {
+        "label": "ولي أمر (بوابة ولي الأمر)",
+        "permissions": ["parent_portal.view"],
     },
 }
 
@@ -163,7 +156,7 @@ PERMISSION_PRESETS = {
 def user_has_perm(user: dict | None, perm: str) -> bool:
     if not user:
         return False
-    if user.get("role") == "owner":
+    if user.get("role") == "owner" and not perm.startswith("student_portal.") and not perm.startswith("parent_portal."):
         return True
     perms = user.get("permissions")
     if isinstance(perms, str):

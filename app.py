@@ -288,7 +288,34 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
                 return self._redirect("/login")
 
             if path in ("/", ""):
-                return self._redirect("/branches")
+                return self._redirect(self._home_route_for(user))
+
+            if path == "/portal/student":
+                return self._page_portal(con, sess, user, "student")
+            if path == "/portal/parent":
+                return self._page_portal(con, sess, user, "parent")
+
+            perm_map = {
+                "/dashboard": "dashboard.view",
+                "/branches": "branches.view",
+                "/groups": "groups.view",
+                "/students": "students.view",
+                "/teachers": "teachers.view",
+                "/rooms": "rooms.view",
+                "/schedule": "schedule.view",
+                "/attendance": "attendance.view",
+                "/exams": "exams.view",
+                "/grades": "grades.view",
+                "/finance": "finance.view",
+                "/payouts": "payouts.view",
+                "/reports": "reports.view",
+                "/users": "users.view",
+                "/security/logs": "security.view",
+            }
+            req_perm = perm_map.get(path)
+            if req_perm and not user_has_perm(user, req_perm):
+                self._flash(sess["token"], "warning", "ليس لديك صلاحية للوصول إلى هذه الصفحة.")
+                return self._redirect(self._home_route_for(user))
 
             if path == "/dashboard":
                 return self._page_dashboard(con, sess, user)
@@ -340,6 +367,8 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
 
             if path == "/login":
                 return self._post_login(con, fields)
+            if path == "/register":
+                return self._post_register(con, fields)
             if path == "/login/2fa":
                 return self._post_login_2fa(con, sess, user, fields)
 
@@ -400,6 +429,7 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
                 "/security/2fa/disable": self._post_2fa_disable,
                 "/security/2fa/dismiss": self._post_2fa_dismiss,
                 "/system/wipe-data": self._post_wipe_data,
+                "/portal/parent/link": self._post_parent_link,
             }
             handler = routes.get(path)
             if handler:
@@ -412,6 +442,18 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
     # =========================================================================
     # Auth & 2FA
     # =========================================================================
+    def _home_route_for(self, user: dict) -> str:
+        role = user.get("role")
+        if role == "student" or user_has_perm(user, "student_portal.view"):
+            return "/portal/student"
+        if role == "parent" or user_has_perm(user, "parent_portal.view"):
+            return "/portal/parent"
+        if user_has_perm(user, "branches.view"):
+            return "/branches"
+        if user_has_perm(user, "dashboard.view"):
+            return "/dashboard"
+        return "/security/2fa"
+
     def _post_login(self, con, fields):
         ident = self._get_field(fields, "identifier")
         pwd = self._get_field(fields, "password")
@@ -426,13 +468,154 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
             return self._redirect("/login")
 
         user = dict(row)
+        try:
+            user["permissions"] = json.loads(user.get("permissions_json") or "[]")
+        except Exception:
+            user["permissions"] = []
         pending_2fa = 1 if user["totp_enabled"] else 0
         tok, _ = self._create_session(con, user["id"], pending_2fa=pending_2fa)
         if not pending_2fa:
-            log_security_event(con, user, "login_success", "تسجيل دخول ناجح", self._client_ip())
+            log_security_event(con, user, "login_success", f"تسجيل دخول ناجح ({user['role']})", self._client_ip())
         con.commit()
         cookie_hdr = f"ss_session={tok}; Path=/; Max-Age={86400*7}; HttpOnly; SameSite=Lax"
-        return self._redirect("/login" if pending_2fa else "/branches", [("Set-Cookie", cookie_hdr)])
+        return self._redirect("/login" if pending_2fa else self._home_route_for(user), [("Set-Cookie", cookie_hdr)])
+
+    def _post_register(self, con, fields):
+        role = self._get_field(fields, "role")
+        if role not in ("student", "parent"):
+            self._flash("anon", "danger", "إنشاء الحساب متاح للطلاب وأولياء الأمور فقط.")
+            return self._redirect("/login")
+        full_name = self._get_field(fields, "full_name")
+        email_val = self._get_field(fields, "email").lower()
+        pwd = self._get_field(fields, "password")
+        phone = self._get_field(fields, "phone")
+        if not full_name or not email_val or len(pwd) < 4:
+            self._flash("anon", "danger", "أكمل جميع الحقول المطلوبة (كلمة المرور 4 أحرف على الأقل).")
+            return self._redirect("/login")
+        if con.execute("SELECT 1 FROM users WHERE lower(email)=lower(?)", (email_val,)).fetchone():
+            self._flash("anon", "danger", "هذا البريد الإلكتروني مسجل بالفعل.")
+            return self._redirect("/login")
+
+        if role == "student":
+            code_inp = self._get_field(fields, "student_code").upper()
+            p_phone = self._get_field(fields, "parent_phone")
+            stu = con.execute("SELECT * FROM students WHERE upper(serial_number)=?", (code_inp,)).fetchone() if code_inp else None
+            if not stu:
+                cnt = con.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM students").fetchone()[0]
+                serial = f"STU-{1000 + cnt}"
+                g_row = con.execute("SELECT id, branch_id FROM groups ORDER BY id LIMIT 1").fetchone()
+                b_row = con.execute("SELECT id FROM branches ORDER BY id LIMIT 1").fetchone()
+                cur = con.execute(
+                    "INSERT INTO students (serial_number, name, phone, parent_phone, group_id, branch_id) VALUES (?, ?, ?, ?, ?, ?)",
+                    (serial, full_name, phone, p_phone, g_row["id"] if g_row else None, g_row["branch_id"] if g_row else (b_row["id"] if b_row else None)),
+                )
+                stu_id = cur.lastrowid
+                username = serial
+            else:
+                stu_id = stu["id"]
+                username = stu["serial_number"]
+                if p_phone and not stu["parent_phone"]:
+                    con.execute("UPDATE students SET parent_phone=? WHERE id=?", (p_phone, stu_id))
+            cur = con.execute(
+                """INSERT INTO users (full_name, username, email, password_hash, role, phone, student_id, permissions_json, is_active, twofa_dismissed)
+                VALUES (?, ?, ?, ?, 'student', ?, ?, ?, 1, 1)""",
+                (full_name, username, email_val, hash_password(pwd), phone, stu_id, json.dumps(PERMISSION_PRESETS["student"]["permissions"])),
+            )
+            uid = cur.lastrowid
+            tok, _ = self._create_session(con, uid, pending_2fa=0)
+            log_security_event(con, {"id": uid, "username": username}, "student_registered", f"إنشاء حساب طالب: {full_name} ({username})", self._client_ip())
+            con.commit()
+            return self._redirect("/portal/student", [("Set-Cookie", f"ss_session={tok}; Path=/; Max-Age={86400*7}; HttpOnly; SameSite=Lax")])
+
+        link_key = self._get_field(fields, "link_key")
+        matched = con.execute(
+            "SELECT id, name FROM students WHERE upper(serial_number)=upper(?) OR (parent_phone != '' AND (parent_phone=? OR parent_phone=?))",
+            (link_key, link_key, phone),
+        ).fetchall()
+        if not matched:
+            self._flash("anon", "danger", "لم نجد طالباً مطابقاً لهذا الكود أو رقم هاتف ولي الأمر.")
+            return self._redirect("/login")
+        base_u = email_val.split("@")[0]
+        uname = base_u if not con.execute("SELECT 1 FROM users WHERE username=?", (base_u,)).fetchone() else f"{base_u}_{secrets.token_hex(2)}"
+        cur = con.execute(
+            """INSERT INTO users (full_name, username, email, password_hash, role, phone, linked_student_ids_json, permissions_json, is_active, twofa_dismissed)
+            VALUES (?, ?, ?, ?, 'parent', ?, ?, ?, 1, 1)""",
+            (full_name, uname, email_val, hash_password(pwd), phone, json.dumps([r["id"] for r in matched]), json.dumps(PERMISSION_PRESETS["parent"]["permissions"])),
+        )
+        uid = cur.lastrowid
+        tok, _ = self._create_session(con, uid, pending_2fa=0)
+        log_security_event(con, {"id": uid, "username": uname}, "parent_registered", f"إنشاء حساب ولي أمر: {full_name}", self._client_ip())
+        con.commit()
+        return self._redirect("/portal/parent", [("Set-Cookie", f"ss_session={tok}; Path=/; Max-Age={86400*7}; HttpOnly; SameSite=Lax")])
+
+    def _build_portal_card(self, con, stu_row) -> dict:
+        s = dict(stu_row)
+        att_rows = [
+            dict(r) for r in con.execute(
+                "SELECT a.status, l.title, l.lecture_date FROM attendance a JOIN lectures l ON l.id=a.lecture_id WHERE a.student_id=? ORDER BY l.lecture_date DESC, a.id DESC",
+                (s["id"],),
+            )
+        ]
+        counts = {"present": 0, "absent": 0, "excused": 0}
+        for a in att_rows:
+            if a["status"] in ("present", "compensatory"):
+                counts["present"] += 1
+            elif a["status"] == "excused":
+                counts["excused"] += 1
+            else:
+                counts["absent"] += 1
+        grades = [
+            dict(r) for r in con.execute(
+                "SELECT g.grade, e.name AS exam_name, e.max_grade, e.pass_grade, e.exam_date FROM grades g JOIN exams e ON e.id=g.exam_id WHERE g.student_id=? ORDER BY e.exam_date DESC",
+                (s["id"],),
+            )
+        ]
+        invoices = [dict(r) for r in con.execute("SELECT * FROM invoices WHERE student_id=? ORDER BY id DESC", (s["id"],))]
+        outstanding = sum(max(0.0, float(i["net_amount"]) - float(i["paid_amount"])) for i in invoices if i["status"] != "paid")
+        schedules = [dict(r) for r in con.execute("SELECT * FROM schedules WHERE group_id=? ORDER BY day_of_week, start_time", (s["group_id"],))] if s.get("group_id") else []
+        return {"student": s, "attendance": att_rows, "att_counts": counts, "grades": grades, "invoices": invoices, "outstanding": round(outstanding, 2), "schedules": schedules}
+
+    def _page_portal(self, con, sess, user, mode: str):
+        cards = []
+        if mode == "student":
+            row = con.execute(
+                "SELECT s.*, g.name AS group_name, b.name AS branch_name FROM students s LEFT JOIN groups g ON g.id=s.group_id LEFT JOIN branches b ON b.id=s.branch_id WHERE s.id=? OR upper(s.serial_number)=upper(?)",
+                (user.get("student_id") or -1, user.get("username") or ""),
+            ).fetchone()
+            if row:
+                cards.append(self._build_portal_card(con, row))
+            return self._render("portal.html", sess, user, active_page="student_portal", page_title="بوابة الطالب", mode="student", cards=cards)
+
+        linked = set()
+        try:
+            for sid in json.loads(user.get("linked_student_ids_json") or "[]"):
+                linked.add(int(sid))
+        except Exception:
+            pass
+        if user.get("phone"):
+            for r in con.execute("SELECT id FROM students WHERE parent_phone=?", (user["phone"],)):
+                linked.add(r["id"])
+        for sid in sorted(linked):
+            row = con.execute(
+                "SELECT s.*, g.name AS group_name, b.name AS branch_name FROM students s LEFT JOIN groups g ON g.id=s.group_id LEFT JOIN branches b ON b.id=s.branch_id WHERE s.id=?",
+                (sid,),
+            ).fetchone()
+            if row:
+                cards.append(self._build_portal_card(con, row))
+        return self._render("portal.html", sess, user, active_page="parent_portal", page_title="بوابة ولي الأمر", mode="parent", cards=cards)
+
+    def _post_parent_link(self, con, sess, user, fields):
+        code = self._get_field(fields, "student_code").upper()
+        st = con.execute("SELECT id, name FROM students WHERE upper(serial_number)=?", (code,)).fetchone()
+        if not st:
+            self._flash(sess["token"], "danger", "لم يتم العثور على طالب بهذا الكود.")
+            return self._redirect("/portal/parent")
+        linked = set(json.loads(user.get("linked_student_ids_json") or "[]"))
+        linked.add(st["id"])
+        con.execute("UPDATE users SET linked_student_ids_json=? WHERE id=?", (json.dumps(sorted(linked)), user["id"]))
+        con.commit()
+        self._flash(sess["token"], "success", f"تم ربط الطالب «{st['name']}» بحسابك بنجاح.")
+        return self._redirect("/portal/parent")
 
     def _post_login_2fa(self, con, sess, user, fields):
         if not sess or not user:
@@ -1677,6 +1860,9 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
         return self._send_json({"success": True})
 
     def _post_wipe_data(self, con, sess, user, fields):
+        if user.get("role") != "owner":
+            self._flash(sess["token"], "danger", "مسح البيانات متاح للمسؤول فقط.")
+            return self._redirect(self._home_route_for(user))
         pwd = self._get_field(fields, "wipe_password")
         if not pwd or not secrets.compare_digest(pwd, OVERRIDE_CODE):
             log_security_event(con, user, "wipe_data_failed", "محاولة فاشلة لمسح كافة البيانات (كلمة سر خاطئة)", self._client_ip(), "danger")

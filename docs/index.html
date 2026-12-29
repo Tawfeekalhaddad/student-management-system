@@ -16,31 +16,112 @@
 <body>
 
 <div id="loginView" class="auth-body d-none">
-    <div class="auth-card">
+    <div class="auth-card" style="max-width:480px">
         <div class="auth-logo"><i class="fas fa-dna"></i></div>
         <h4 class="text-center fw-bold mb-1" style="color:var(--navy-900)">الأحياء والعلوم المتكاملة</h4>
-        <p class="text-center text-muted small mb-4">منصة الأستاذة نجوان — سجّل الدخول لإدارة الفروع والطلاب والمالية</p>
-        <div id="loginError" class="alert alert-danger small py-2 rounded-3 mb-3 d-none"></div>
-        <form id="loginForm">
-            <div class="mb-3">
-                <label class="form-label" for="identifier">البريد الإلكتروني أو اسم المستخدم</label>
-                <input type="text" id="identifier" class="form-control" placeholder="demo@student.local" required>
+        <p class="text-center text-muted small mb-3">منصة الأستاذة نجوان — بوابة الإدارة والمعلمين والطلاب وأولياء الأمور</p>
+
+        <!-- تبويب تسجيل الدخول / إنشاء حساب للطلاب وأولياء الأمور -->
+        <ul class="nav nav-pills nav-fill gap-2 mb-3 p-1 rounded-3" style="background:var(--bg-subtle)">
+            <li class="nav-item">
+                <button type="button" class="nav-link active py-2 small fw-bold" id="tabLoginBtn">
+                    <i class="fas fa-right-to-bracket me-1"></i> تسجيل الدخول
+                </button>
+            </li>
+            <li class="nav-item">
+                <button type="button" class="nav-link py-2 small fw-bold" id="tabRegisterBtn">
+                    <i class="fas fa-user-plus me-1"></i> حساب جديد (طالب / ولي أمر)
+                </button>
+            </li>
+        </ul>
+
+        <div id="authAlert" class="alert small py-2 rounded-3 mb-3 d-none"></div>
+
+        <!-- نموذج تسجيل الدخول -->
+        <div id="loginPane">
+            <form id="loginForm">
+                <div class="mb-3">
+                    <label class="form-label" for="identifier">البريد الإلكتروني أو اسم المستخدم أو كود الطالب</label>
+                    <input type="text" id="identifier" class="form-control" placeholder="مثال: admin@nagwan.edu أو STU-1001" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="password">كلمة المرور</label>
+                    <input type="password" id="password" class="form-control" placeholder="••••••••" required>
+                </div>
+                <button type="submit" class="btn btn-primary w-100 py-2">
+                    <i class="fas fa-right-to-bracket me-1"></i> دخول للمنصة
+                </button>
+            </form>
+
+            <div class="demo-box">
+                <div class="small fw-bold mb-2" style="color:var(--navy-900)">
+                    <i class="fas fa-bolt text-success me-1"></i> تجربة سريعة لكل صلاحية (اضغط للتعبئة):
+                </div>
+                <div class="d-flex flex-wrap gap-1 mb-2">
+                    <button type="button" class="btn btn-sm btn-primary py-1 px-2" data-quick-login="admin@nagwan.edu:admin123"><i class="fas fa-crown me-1"></i>المسؤول</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2" data-quick-login="sec@nagwan.edu:sec123"><i class="fas fa-headset me-1"></i>السكرتير</button>
+                    <button type="button" class="btn btn-sm btn-outline-success py-1 px-2" data-quick-login="teacher@nagwan.edu:teach123"><i class="fas fa-chalkboard-user me-1"></i>المعلم</button>
+                    <button type="button" class="btn btn-sm btn-outline-dark py-1 px-2" data-quick-login="student@nagwan.edu:stu123"><i class="fas fa-user-graduate me-1"></i>الطالب</button>
+                    <button type="button" class="btn btn-sm btn-accent py-1 px-2" data-quick-login="parent@nagwan.edu:par123"><i class="fas fa-people-roof me-1"></i>ولي الأمر</button>
+                </div>
+                <div class="small text-muted" style="font-size:0.74rem">حسابات الإدارة والسكرتارية والمعلمين تُنشأ من لوحة المسؤول فقط.</div>
             </div>
-            <div class="mb-4">
-                <label class="form-label" for="password">كلمة المرور</label>
-                <input type="password" id="password" class="form-control" placeholder="••••••••" required>
+        </div>
+
+        <!-- نموذج إنشاء حساب جديد (للطلاب وأولياء الأمور فقط) -->
+        <div id="registerPane" class="d-none">
+            <div class="alert alert-success small py-2 mb-3">
+                <i class="fas fa-info-circle me-1"></i>
+                التسجيل الذاتي متاح <strong>للطلاب وأولياء الأمور فقط</strong> مع ربط تلقائي بالحضور والدرجات.
             </div>
-            <button type="submit" class="btn btn-primary w-100 py-2">
-                <i class="fas fa-right-to-bracket me-1"></i> تسجيل الدخول
-            </button>
-        </form>
-        <div class="demo-box">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="small fw-bold" style="color:var(--navy-900)"><i class="fas fa-bolt text-warning me-1"></i> بيانات الحساب التجريبي</span>
-                <button type="button" class="btn btn-sm btn-accent py-1 px-2" id="btnFillDemo">تعبئة تلقائية</button>
-            </div>
-            <div class="demo-cred-row"><span class="text-muted">المستخدم:</span><code>demo@student.local</code></div>
-            <div class="demo-cred-row"><span class="text-muted">كلمة المرور:</span><code>demo123</code></div>
+            <form id="registerForm">
+                <div class="mb-2">
+                    <label class="form-label">نوع الحساب *</label>
+                    <div class="d-flex gap-2">
+                        <label class="btn btn-outline-primary btn-sm flex-fill fw-bold">
+                            <input type="radio" name="reg_role" value="student" checked class="form-check-input me-1"> طالب
+                        </label>
+                        <label class="btn btn-outline-success btn-sm flex-fill fw-bold">
+                            <input type="radio" name="reg_role" value="parent" class="form-check-input me-1"> ولي أمر
+                        </label>
+                    </div>
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-6"><label class="form-label">الاسم الكامل *</label><input type="text" id="regName" class="form-control" required></div>
+                    <div class="col-6"><label class="form-label">البريد الإلكتروني *</label><input type="email" id="regEmail" class="form-control" required></div>
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-6"><label class="form-label">كلمة المرور *</label><input type="password" id="regPass" class="form-control" minlength="4" required></div>
+                    <div class="col-6"><label class="form-label">رقم الهاتف *</label><input type="text" id="regPhone" class="form-control" placeholder="010..." required></div>
+                </div>
+
+                <!-- حقول الطالب -->
+                <div id="regStudentFields">
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label">كود الطالب (إن وجد)</label>
+                            <input type="text" id="regStuCode" class="form-control" placeholder="مثال: STU-1001">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">هاتف ولي الأمر (للربط) *</label>
+                            <input type="text" id="regParentPhone" class="form-control" placeholder="01010001101">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- حقول ولي الأمر -->
+                <div id="regParentFields" class="d-none">
+                    <div class="mb-3">
+                        <label class="form-label">ربط بالطالب (أدخل كود الطالب أو رقم هاتف ولي الأمر المسجّل) *</label>
+                        <input type="text" id="regLinkKey" class="form-control" placeholder="مثال: STU-1001 أو 01010001101">
+                        <small class="text-muted" style="font-size:0.74rem">يتم ربط حضور ودرجات وفواتير الطالب تلقائياً بحساب ولي الأمر.</small>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 py-2">
+                    <i class="fas fa-user-check me-1"></i> إنشاء الحساب والدخول
+                </button>
+            </form>
         </div>
     </div>
 </div>
@@ -55,45 +136,17 @@
             </div>
         </div>
 
-        <nav class="sidebar-nav" id="sidebarNav">
-            <div class="nav-section-label">الرئيسية</div>
-            <a href="#dashboard" data-route="dashboard" class="nav-link"><i class="fas fa-gauge-high"></i><span>لوحة التحكم</span></a>
-
-            <div class="nav-section-label">إدارة المركز</div>
-            <a href="#branches" data-route="branches" class="nav-link active"><i class="fas fa-building"></i><span>الفروع والملخص</span></a>
-            <a href="#groups" data-route="groups" class="nav-link"><i class="fas fa-users"></i><span>المجموعات</span></a>
-            <a href="#students" data-route="students" class="nav-link"><i class="fas fa-user-graduate"></i><span>الطلاب</span></a>
-            <a href="#teachers" data-route="teachers" class="nav-link"><i class="fas fa-chalkboard-user"></i><span>المدرسون</span></a>
-            <a href="#rooms" data-route="rooms" class="nav-link"><i class="fas fa-door-open"></i><span>القاعات</span></a>
-            <a href="#schedule" data-route="schedule" class="nav-link"><i class="fas fa-calendar-week"></i><span>الجدول الأسبوعي</span></a>
-
-            <div class="nav-section-label">الحضور والامتحانات</div>
-            <a href="#attendance" data-route="attendance" class="nav-link"><i class="fas fa-clipboard-check"></i><span>تسجيل الحضور</span></a>
-            <a href="#exams" data-route="exams" class="nav-link"><i class="fas fa-file-lines"></i><span>الامتحانات</span></a>
-            <a href="#grades" data-route="grades" class="nav-link"><i class="fas fa-star"></i><span>الدرجات</span></a>
-
-            <div class="nav-section-label">المالية والمستحقات</div>
-            <a href="#finance" data-route="finance" class="nav-link"><i class="fas fa-coins"></i><span>المالية والتحصيل</span></a>
-            <a href="#payouts" data-route="payouts" class="nav-link"><i class="fas fa-hand-holding-dollar"></i><span>مستحقات المدرسين</span></a>
-
-            <div class="nav-section-label">التقارير والإدارة</div>
-            <a href="#reports" data-route="reports" class="nav-link"><i class="fas fa-chart-column"></i><span>التقارير والإحصائيات</span></a>
-            <a href="#users" data-route="users" class="nav-link"><i class="fas fa-user-shield"></i><span>المستخدمون والصلاحيات</span></a>
-            <a href="#security_logs" data-route="security_logs" class="nav-link"><i class="fas fa-shield-halved"></i><span>سجل الحماية</span></a>
-
-            <div class="nav-section-label">الحساب والنسخ الاحتياطي</div>
-            <a href="#security_2fa" data-route="security_2fa" class="nav-link"><i class="fas fa-qrcode"></i><span>المصادقة الثنائية</span></a>
-        </nav>
+        <nav class="sidebar-nav" id="sidebarNav"></nav>
 
         <div class="sidebar-footer d-flex flex-column gap-2">
-            <div class="d-flex gap-1">
+            <div class="d-flex gap-1 d-none" id="adminBackupBar">
                 <button type="button" class="btn btn-sm btn-outline-light flex-fill" id="btnExportBackup" title="تصدير نسخة احتياطية JSON"><i class="fas fa-download me-1"></i> نسخ</button>
                 <label class="btn btn-sm btn-outline-light flex-fill mb-0" title="استعادة نسخة احتياطية JSON" style="cursor:pointer">
                     <i class="fas fa-upload me-1"></i> استعادة
                     <input type="file" id="importBackupInput" accept=".json" class="d-none">
                 </label>
             </div>
-            <button type="button" class="btn btn-sm btn-outline-warning w-100 fw-bold" id="btnOpenWipeModal">
+            <button type="button" class="btn btn-sm btn-outline-warning w-100 fw-bold d-none" id="btnOpenWipeModal">
                 <i class="fas fa-broom me-1"></i> مسح كافة البيانات
             </button>
             <button type="button" class="btn-logout" id="btnLogout">
@@ -110,9 +163,13 @@
                 <button type="button" class="btn btn-sm btn-light d-lg-none" id="toggleSidebarBtn" aria-label="فتح القائمة">
                     <i class="fas fa-bars"></i>
                 </button>
-                <h1 class="topbar-title" id="topbarTitle">إدارة الفروع والملخص المالي</h1>
+                <h1 class="topbar-title" id="topbarTitle">الأحياء والعلوم المتكاملة</h1>
             </div>
             <div class="topbar-meta">
+                <span class="topbar-chip chip-owner" id="roleBadgeChip">
+                    <i class="fas fa-user-tag"></i>
+                    <span id="roleBadgeText">المسؤول</span>
+                </span>
                 <a href="#security_2fa" class="topbar-chip chip-2fa-off" id="chip2fa" title="المصادقة الثنائية">
                     <i class="fas fa-shield-halved"></i>
                     <span class="d-none d-sm-inline" id="chip2faText">تفعيل 2FA</span>

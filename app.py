@@ -399,6 +399,7 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
                 "/security/2fa/enable": self._post_2fa_enable,
                 "/security/2fa/disable": self._post_2fa_disable,
                 "/security/2fa/dismiss": self._post_2fa_dismiss,
+                "/system/wipe-data": self._post_wipe_data,
             }
             handler = routes.get(path)
             if handler:
@@ -1674,6 +1675,27 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
         con.execute("UPDATE users SET twofa_dismissed=1 WHERE id=?", (user["id"],))
         con.commit()
         return self._send_json({"success": True})
+
+    def _post_wipe_data(self, con, sess, user, fields):
+        pwd = self._get_field(fields, "wipe_password")
+        if not pwd or not secrets.compare_digest(pwd, OVERRIDE_CODE):
+            log_security_event(con, user, "wipe_data_failed", "محاولة فاشلة لمسح كافة البيانات (كلمة سر خاطئة)", self._client_ip(), "danger")
+            con.commit()
+            self._flash(sess["token"], "danger", "كلمة السر السرية غير صحيحة — لم يتم مسح أي بيانات.")
+            return self._redirect(self.headers.get("Referer", "/branches"))
+        for tbl in [
+            "attendance", "lectures", "grades", "exam_groups", "exams",
+            "payments", "invoices", "expenses", "teacher_payouts",
+            "schedules", "students", "groups", "rooms", "teachers", "branches",
+            "security_logs",
+        ]:
+            con.execute(f"DELETE FROM {tbl}")
+            con.execute("DELETE FROM sqlite_sequence WHERE name=?", (tbl,))
+        con.execute("DELETE FROM users WHERE id != ?", (user["id"],))
+        log_security_event(con, user, "system_wipe", "تم مسح وتصفير كافة البيانات التجريبية للبدء ببيانات حقيقية 100%", self._client_ip(), "warning")
+        con.commit()
+        self._flash(sess["token"], "success", "تم مسح كافة البيانات التجريبية بنجاح! يمكنك الآن البدء بإضافة بياناتك الحقيقية.")
+        return self._redirect("/branches")
 
 
 def main():

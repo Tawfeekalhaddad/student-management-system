@@ -17,7 +17,7 @@
 
 <div id="loginView" class="auth-body d-none">
     <div class="auth-card">
-        <div class="auth-logo"><i class="fas fa-graduation-cap"></i></div>
+        <div class="auth-logo"><i class="fas fa-dna"></i></div>
         <h4 class="text-center fw-bold mb-1" style="color:var(--navy-900)">الأحياء والعلوم المتكاملة</h4>
         <p class="text-center text-muted small mb-4">منصة الأستاذة نجوان — سجّل الدخول لإدارة الفروع والطلاب والمالية</p>
         <div id="loginError" class="alert alert-danger small py-2 rounded-3 mb-3 d-none"></div>
@@ -41,7 +41,6 @@
             </div>
             <div class="demo-cred-row"><span class="text-muted">المستخدم:</span><code>demo@student.local</code></div>
             <div class="demo-cred-row"><span class="text-muted">كلمة المرور:</span><code>demo123</code></div>
-            <div class="demo-cred-row"><span class="text-muted">كود التجاوز:</span><code>1234</code></div>
         </div>
     </div>
 </div>
@@ -49,7 +48,7 @@
 <div id="appShell" class="d-none">
     <aside class="app-sidebar no-print" id="appSidebar" aria-label="القائمة الرئيسية">
         <div class="sidebar-brand">
-            <div class="brand-icon"><i class="fas fa-graduation-cap"></i></div>
+            <div class="brand-icon"><i class="fas fa-dna"></i></div>
             <div class="min-w-0">
                 <h5 class="brand-title">الأحياء والعلوم المتكاملة</h5>
                 <span class="brand-sub" id="sidebarUserName">الأستاذة نجوان</span>
@@ -94,6 +93,9 @@
                     <input type="file" id="importBackupInput" accept=".json" class="d-none">
                 </label>
             </div>
+            <button type="button" class="btn btn-sm btn-outline-warning w-100 fw-bold" id="btnOpenWipeModal">
+                <i class="fas fa-broom me-1"></i> مسح كافة البيانات
+            </button>
             <button type="button" class="btn-logout" id="btnLogout">
                 <i class="fas fa-right-from-bracket"></i>
                 <span>تسجيل الخروج</span>

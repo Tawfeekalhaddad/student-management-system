@@ -3,7 +3,7 @@
 <div class="page-head">
     <div>
         <h5>المالية والتحصيل والمصروفات</h5>
-        <small>إدارة الفواتير، الأقساط، الإيصالات، وإلغاء الإيصالات بكود التجاوز ({{ override_hint }})</small>
+        <small>إدارة الفواتير، الأقساط، الإيصالات، وإلغاء الإيصالات بكود التجاوز</small>
     </div>
     <div class="d-flex gap-2">
         <form method="GET" action="/finance">
@@ -158,7 +158,7 @@
                 <input type="hidden" name="payment_id" id="void_payment_id">
                 <div class="modal-body">
                     <div class="mb-3 small">رقم الإيصال: <strong id="void_receipt_no"></strong></div>
-                    <div class="mb-3"><label class="form-label">كود التجاوز *</label><input type="password" name="override_code" class="form-control" placeholder="{{ override_hint }}" required></div>
+                    <div class="mb-3"><label class="form-label">كود التجاوز *</label><input type="password" name="override_code" class="form-control" placeholder="أدخل كود التجاوز" required></div>
                     <div><label class="form-label">سبب الإلغاء *</label><input type="text" name="reason" class="form-control" required placeholder="إدخال مبلغ بالخطأ"></div>
                 </div>
                 <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">تراجع</button><button type="submit" class="btn btn-danger">تأكيد الإلغاء</button></div>

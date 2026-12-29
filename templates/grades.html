@@ -3,7 +3,7 @@
 <div class="page-head">
     <div>
         <h5>رصد درجات الامتحانات</h5>
-        <small>يدعم الإدخال السريع بالباركود وتعديل الدرجات المسجلة بكود التجاوز ({{ override_hint }})</small>
+        <small>يدعم الإدخال السريع بالباركود وتعديل الدرجات المسجلة بكود التجاوز</small>
     </div>
 </div>
 
@@ -97,7 +97,7 @@
                 <div class="modal-body">
                     <div class="mb-2 small">الطالب: <strong id="ov_student_name"></strong></div>
                     <div class="mb-3"><label class="form-label">الدرجة الجديدة *</label><input type="number" step="0.5" name="new_grade" id="ov_new_grade" class="form-control" required></div>
-                    <div class="mb-3"><label class="form-label">كود التجاوز *</label><input type="password" name="override_code" id="ov_code" class="form-control" placeholder="{{ override_hint }}" required></div>
+                    <div class="mb-3"><label class="form-label">كود التجاوز *</label><input type="password" name="override_code" id="ov_code" class="form-control" placeholder="أدخل كود التجاوز" required></div>
                     <div><label class="form-label">سبب التعديل</label><input type="text" name="reason" id="ov_reason" class="form-control" placeholder="إعادة تصحيح ورقة الامتحان"></div>
                 </div>
                 <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button><button type="submit" class="btn btn-accent">تأكيد التعديل</button></div>

@@ -6,9 +6,47 @@
 
     const STORAGE_KEY = 'student_system_db_v2';
     const AUTH_KEY = 'student_system_auth_v2';
-    const OVERRIDE_CODE = '1234';
+    const SECRET_HASH = '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4';
     const MAX_ABSENCES = 3;
     const DAYS_AR = ['السبت', 'الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];
+
+    async function verifySecretPassword(raw) {
+        const text = String(raw || '').trim();
+        if (!text) return false;
+        if (window.crypto && window.crypto.subtle) {
+            const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+            const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+            return hex === SECRET_HASH;
+        }
+        // Fallback deterministic FNV-like check only if non-secure context lacks SubtleCrypto
+        let h = 2166136261;
+        for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+        return (h >>> 0) === 4257489661;
+    }
+
+    function emptyData(keepUser) {
+        const owner = keepUser ? { ...keepUser } : { id: 1, full_name: 'الأستاذة نجوان', username: 'demo', email: 'demo@student.local', role: 'owner', branch_id: null, is_active: 1, totp_enabled: 0, totp_secret: 'JBSWY3DPEHPK3PXP' };
+        return {
+            branches: [],
+            teachers: [],
+            rooms: [],
+            groups: [],
+            students: [],
+            schedules: [],
+            lectures: [],
+            attendance: [],
+            exams: [],
+            grades: [],
+            invoices: [],
+            payments: [],
+            expenses: [],
+            payouts: [],
+            users: [owner],
+            security_logs: [
+                { id: 1, created_at: new Date().toISOString().replace('T', ' ').slice(0, 19), username: owner.username, event_type: 'system_wipe', details: 'تم مسح وتصفير كافة البيانات التجريبية للبدء ببيانات حقيقية 100%', severity: 'warning' },
+            ],
+        };
+    }
 
     const PERMISSION_PRESETS = {
         owner: { label: 'مالك النظام (كامل الصلاحيات)', count: 48 },
@@ -672,9 +710,10 @@
             else absent++;
         });
         return `
-        <div class="page-head"><div><h5>تسجيل الحضور والانصراف بالباركود</h5><small>يدعم قارئ الباركود، كود التجاوز للغياب (${OVERRIDE_CODE})، والحضور التعويضي</small></div>
-            <button type="button" class="btn btn-primary" id="btnAddLecture"><i class="fas fa-plus me-1"></i> محاضرة جديدة</button>
+        <div class="page-head"><div><h5>تسجيل الحضور والانصراف بالباركود</h5><small>يدعم قارئ الباركود، كود التجاوز للغياب، والحضور التعويضي</small></div>
+            ${DB.groups.length ? '<button type="button" class="btn btn-primary" id="btnAddLecture"><i class="fas fa-plus me-1"></i> محاضرة جديدة</button>' : ''}
         </div>
+        ${!DB.groups.length ? '<div class="alert alert-info">أضف فرعاً ومجموعة أولاً من القائمة الجانبية لبدء تسجيل الحضور.</div>' : `
         <div class="card mb-3"><div class="card-body py-3"><div class="row g-2">
             <div class="col-md-6"><label class="form-label">المجموعة</label><select id="attGroupSel" class="form-select">${DB.groups.map((g) => `<option value="${g.id}" ${g.id === state.attGroupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></div>
             <div class="col-md-6"><label class="form-label">المحاضرة</label><select id="attLectureSel" class="form-select">${gLectures.map((l) => `<option value="${l.id}" ${l.id === state.attLectureId ? 'selected' : ''}>${esc(l.lecture_date)} — ${esc(l.title)}</option>`).join('')}</select></div>
@@ -706,7 +745,7 @@
                     <button type="button" class="btn btn-sm btn-outline-danger" data-mark-att="${s.id}:absent">غائب</button>
                 </div></td></tr>`;
             }).join('')}</tbody>
-        </table></div></div></div>` : '<div class="alert alert-info">افتح محاضرة جديدة لبدء تسجيل الحضور.</div>'}`;
+        </table></div></div></div>` : '<div class="alert alert-info">افتح محاضرة جديدة لبدء تسجيل الحضور.</div>'}`}`;
     }
 
     function renderExams() {
@@ -783,7 +822,7 @@
         }
 
         return `
-        <div class="page-head"><div><h5>المالية والتحصيل والمصروفات</h5><small>الفواتير والأقساط وإلغاء الإيصالات بكود التجاوز (${OVERRIDE_CODE})</small></div>
+        <div class="page-head"><div><h5>المالية والتحصيل والمصروفات</h5><small>الفواتير والأقساط وإلغاء الإيصالات بكود التجاوز السري</small></div>
             <div class="d-flex gap-2">
                 <select id="finBranchSel" class="form-select form-select-sm"><option value="">كل الفروع</option>${DB.branches.map((b) => `<option value="${b.id}" ${String(b.id) === String(state.financeBranchId) ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select>
                 <button type="button" class="btn btn-primary btn-sm" id="btnAddInvoice"><i class="fas fa-plus me-1"></i> فاتورة</button>
@@ -806,6 +845,10 @@
 
     function renderPayouts() {
         const t = byId(DB.teachers, state.payoutTeacherId) || DB.teachers[0];
+        if (!t) {
+            return `<div class="page-head"><div><h5>مستحقات وحاسبة صرف المدرسين</h5><small>احتساب آلي لنسبة المدرس مع المكافآت والخصومات</small></div></div>
+            <div class="alert alert-info">لا يوجد مدرسون مسجلون بعد — أضف مدرساً من قسم «المدرسون» أولاً.</div>`;
+        }
         const tGroups = DB.groups.filter((g) => g.teacher_id === t.id).map((g) => g.id);
         const tStudents = DB.students.filter((s) => tGroups.includes(s.group_id)).map((s) => s.id);
         const collected = DB.payments.filter((p) => !p.is_void && tStudents.includes(p.student_id)).reduce((a, p) => a + Number(p.amount), 0);
@@ -1001,9 +1044,9 @@
             document.getElementById('btnAddInvoice')?.addEventListener('click', () => openInvoiceModal());
             document.getElementById('btnAddExpense')?.addEventListener('click', () => openExpenseModal());
             c.querySelectorAll('[data-pay-inv]').forEach((b) => b.addEventListener('click', () => openPayModal(Number(b.dataset.payInv))));
-            c.querySelectorAll('[data-void-pay]').forEach((b) => b.addEventListener('click', () => {
-                const code = prompt('أدخل كود التجاوز لإلغاء الإيصال (1234):');
-                if (code !== OVERRIDE_CODE) return showToast('danger', 'كود التجاوز غير صحيح');
+            c.querySelectorAll('[data-void-pay]').forEach((b) => b.addEventListener('click', async () => {
+                const code = prompt('أدخل كلمة السر السرية لإلغاء الإيصال:');
+                if (!(await verifySecretPassword(code))) return showToast('danger', 'كلمة السر غير صحيحة');
                 const p = byId(DB.payments, b.dataset.voidPay);
                 if (p) {
                     p.is_void = 1;
@@ -1054,11 +1097,11 @@
         }
     }
 
-    function markAtt(sid, status) {
+    async function markAtt(sid, status) {
         const prevAbs = DB.attendance.filter((a) => a.student_id === sid && a.status === 'absent' && a.lecture_id !== state.attLectureId).length;
         if ((status === 'present' || status === 'compensatory') && prevAbs >= MAX_ABSENCES) {
-            const code = prompt(`تجاوز الطالب الحد المسموح للغياب (${prevAbs}). أدخل كود التجاوز (${OVERRIDE_CODE}):`);
-            if (code !== OVERRIDE_CODE) return showToast('danger', 'كود التجاوز غير صحيح');
+            const code = prompt(`تجاوز الطالب الحد المسموح للغياب (${prevAbs}). أدخل كلمة السر السرية للسماح:`);
+            if (!(await verifySecretPassword(code))) return showToast('danger', 'كلمة السر غير صحيحة');
             addLog('attendance_override', `سماح بالحضور بكود التجاوز للطالب #${sid}`, 'warning');
         }
         const ex = DB.attendance.find((a) => a.lecture_id === state.attLectureId && a.student_id === sid);
@@ -1341,6 +1384,46 @@
             addLog('login_success', 'تسجيل دخول ناجح إلى النظام');
             location.hash = '#branches';
             render();
+        });
+
+        document.getElementById('btnOpenWipeModal')?.addEventListener('click', () => {
+            openModal(`
+                <div class="modal-body text-center p-4">
+                    <div class="confirm-icon-ring is-danger mx-auto mb-3"><i class="fas fa-triangle-exclamation"></i></div>
+                    <h5 class="fw-800 mb-2" style="color:var(--navy-900)">مسح وتصفير كافة البيانات</h5>
+                    <p class="text-muted small mb-3">سيتم حذف جميع الفروع والطلاب والمجموعات والمدرسين والحضور والامتحانات والفواتير للبدء ببيانات حقيقية 100%. هذا الإجراء لا يمكن التراجع عنه.</p>
+                    <form id="spaWipeForm">
+                        <div class="text-start mb-3">
+                            <label class="form-label">كلمة السر السرية للتأكيد *</label>
+                            <input type="password" id="spaWipePass" class="form-control text-center fw-bold" placeholder="أدخل كلمة السر" autocomplete="off" required autofocus>
+                        </div>
+                        <div class="d-flex gap-2 justify-content-center">
+                            <button type="submit" class="btn btn-danger flex-fill"><i class="fas fa-trash-can me-1"></i> مسح الكل نهائياً</button>
+                            <button type="button" class="btn btn-light flex-fill" data-bs-dismiss="modal">إلغاء</button>
+                        </div>
+                    </form>
+                </div>`, 'confirm-modal-dialog');
+            document.getElementById('spaWipeForm').addEventListener('submit', async (ev) => {
+                ev.preventDefault();
+                const pwd = document.getElementById('spaWipePass').value;
+                if (!(await verifySecretPassword(pwd))) {
+                    addLog('wipe_data_failed', 'محاولة فاشلة لمسح كافة البيانات (كلمة سر خاطئة)', 'danger');
+                    showToast('danger', 'كلمة السر السرية غير صحيحة — لم يتم مسح أي بيانات');
+                    return;
+                }
+                const currentUser = getAuthUser();
+                DB = emptyData(currentUser);
+                state.attGroupId = 0;
+                state.attLectureId = 0;
+                state.gradeExamId = 0;
+                state.financeBranchId = '';
+                state.payoutTeacherId = 0;
+                saveDB();
+                closeModal();
+                showToast('success', 'تم مسح كافة البيانات التجريبية بنجاح! يمكنك البدء الآن ببياناتك الحقيقية.');
+                location.hash = '#branches';
+                render();
+            });
         });
 
         document.getElementById('btnLogout').addEventListener('click', () => {

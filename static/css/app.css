@@ -1,45 +1,45 @@
 /* =========================================================================
-   نظام إدارة الطلاب — نظام التصميم الاحترافي (Cairo RTL + Responsive)
+   منصة الأحياء والعلوم المتكاملة — نظام التصميم البيئي الأخضر (Cairo RTL)
    ========================================================================= */
 
 :root {
-    --navy-950: #0c1829;
-    --navy-900: #132640;
-    --navy-800: #1b365d;
-    --navy-700: #254e82;
-    --navy-600: #2f64a4;
+    --navy-950: #061d15;
+    --navy-900: #0c3527;
+    --navy-800: #14533c;
+    --navy-700: #1d7052;
+    --navy-600: #258d67;
 
-    --accent: #f0a500;
-    --accent-dark: #d48f00;
-    --accent-soft: rgba(240, 165, 0, 0.14);
+    --accent: #34d399;
+    --accent-dark: #059669;
+    --accent-soft: rgba(52, 211, 153, 0.16);
 
-    --bg-canvas: #f3f6fb;
+    --bg-canvas: #f1f8f4;
     --bg-surface: #ffffff;
-    --bg-subtle: #f8fafd;
-    --border-soft: rgba(19, 38, 64, 0.08);
-    --border-mid: rgba(19, 38, 64, 0.14);
+    --bg-subtle: #f5fbf7;
+    --border-soft: rgba(12, 53, 39, 0.08);
+    --border-mid: rgba(12, 53, 39, 0.15);
 
-    --text-main: #122136;
-    --text-muted: #64748b;
+    --text-main: #0f291f;
+    --text-muted: #527366;
 
-    --success: #16a34a;
-    --success-soft: #e8f8ee;
+    --success: #15803d;
+    --success-soft: #e6f7ed;
     --danger: #dc2626;
     --danger-soft: #feecec;
     --warning: #d97706;
     --warning-soft: #fef5e3;
-    --info: #2563eb;
-    --info-soft: #e8f1fe;
+    --info: #0d9488;
+    --info-soft: #e6f7f5;
 
     --sidebar-width: 264px;
     --topbar-height: 64px;
     --radius-sm: 10px;
     --radius-md: 14px;
     --radius-lg: 18px;
-    --shadow-xs: 0 1px 3px rgba(15, 23, 42, 0.04);
-    --shadow-sm: 0 4px 16px rgba(15, 23, 42, 0.06);
-    --shadow-md: 0 10px 28px rgba(15, 23, 42, 0.09);
-    --shadow-lg: 0 20px 48px rgba(12, 24, 41, 0.22);
+    --shadow-xs: 0 1px 3px rgba(6, 29, 21, 0.05);
+    --shadow-sm: 0 4px 16px rgba(6, 29, 21, 0.07);
+    --shadow-md: 0 10px 28px rgba(6, 29, 21, 0.10);
+    --shadow-lg: 0 20px 48px rgba(6, 29, 21, 0.24);
     --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -103,9 +103,9 @@ input, select, textarea, button, .btn, .form-control, .form-select, .badge, .mod
 }
 
 @keyframes pulseRing {
-    0% { box-shadow: 0 0 0 0 rgba(240, 165, 0, 0.38); }
-    70% { box-shadow: 0 0 0 12px rgba(240, 165, 0, 0); }
-    100% { box-shadow: 0 0 0 0 rgba(240, 165, 0, 0); }
+    0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.42); }
+    70% { box-shadow: 0 0 0 12px rgba(52, 211, 153, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
 }
 
 .anim-fade-up {
@@ -155,14 +155,14 @@ input, select, textarea, button, .btn, .form-control, .form-select, .badge, .mod
     width: 44px;
     height: 44px;
     flex-shrink: 0;
-    background: linear-gradient(135deg, var(--accent), #ffc038);
+    background: linear-gradient(135deg, #34d399, #a3e635);
     border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
     color: var(--navy-950);
     font-size: 1.25rem;
-    box-shadow: 0 6px 16px rgba(240, 165, 0, 0.28);
+    box-shadow: 0 6px 16px rgba(52, 211, 153, 0.32);
 }
 
 .sidebar-brand .brand-title {
@@ -358,8 +358,8 @@ input, select, textarea, button, .btn, .form-control, .form-select, .badge, .mod
 
 .topbar-chip.chip-owner {
     background: var(--accent-soft);
-    border-color: rgba(240, 165, 0, 0.3);
-    color: #925c00;
+    border-color: rgba(16, 185, 129, 0.32);
+    color: #065f46;
 }
 
 .topbar-chip.chip-2fa-on {
@@ -512,20 +512,20 @@ input, select, textarea, button, .btn, .form-control, .form-select, .badge, .mod
 
 .btn-primary:hover {
     background: linear-gradient(135deg, var(--navy-900), var(--navy-700));
-    box-shadow: 0 6px 18px rgba(27, 54, 93, 0.24);
+    box-shadow: 0 6px 18px rgba(20, 83, 60, 0.28);
     color: #ffffff;
 }
 
 .btn-accent {
-    background: linear-gradient(135deg, var(--accent), #f5b31a);
+    background: linear-gradient(135deg, #34d399, #84cc16);
     border: none;
     color: var(--navy-950);
 }
 
 .btn-accent:hover {
-    background: linear-gradient(135deg, var(--accent-dark), var(--accent));
-    color: var(--navy-950);
-    box-shadow: 0 6px 16px rgba(240, 165, 0, 0.28);
+    background: linear-gradient(135deg, #10b981, #65a30d);
+    color: #ffffff;
+    box-shadow: 0 6px 16px rgba(16, 185, 129, 0.32);
 }
 
 /* النماذج */
@@ -567,7 +567,7 @@ select.form-select {
     appearance: none !important;
     -webkit-appearance: none !important;
     -moz-appearance: none !important;
-    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%231b365d' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") !important;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2314533c' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") !important;
     background-repeat: no-repeat !important;
     background-position: left 12px center !important;
     background-size: 14px 10px !important;
@@ -593,7 +593,7 @@ select.form-select[multiple] {
 
 .form-control:focus, .form-select:focus {
     border-color: var(--navy-600);
-    box-shadow: 0 0 0 3px rgba(47, 100, 164, 0.13);
+    box-shadow: 0 0 0 3px rgba(37, 141, 103, 0.16);
 }
 
 /* الجداول */
@@ -619,7 +619,7 @@ select.form-select[multiple] {
 }
 
 .table tbody tr:hover {
-    background-color: rgba(37, 78, 130, 0.025);
+    background-color: rgba(29, 112, 82, 0.035);
 }
 
 /* الشارات الحديثة */
@@ -692,7 +692,7 @@ select.form-select[multiple] {
 .scanner-input:focus {
     background: rgba(255, 255, 255, 0.18) !important;
     border-color: var(--accent) !important;
-    box-shadow: 0 0 0 4px rgba(240, 165, 0, 0.22) !important;
+    box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.28) !important;
 }
 
 .student-preview {
@@ -718,7 +718,7 @@ select.form-select[multiple] {
    صفحات المصادقة (Login & 2FA)
    ========================================================================= */
 .auth-body {
-    background: radial-gradient(circle at top right, #254e82 0%, #132640 48%, #0b1626 100%);
+    background: radial-gradient(circle at top right, #1d7052 0%, #0c3527 48%, #051811 100%);
     min-height: 100vh;
     display: flex;
     align-items: center;

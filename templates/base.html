@@ -18,7 +18,7 @@
 
 <aside class="app-sidebar no-print" id="appSidebar" aria-label="القائمة الرئيسية">
     <div class="sidebar-brand">
-        <div class="brand-icon"><i class="fas fa-graduation-cap"></i></div>
+        <div class="brand-icon"><i class="fas fa-dna"></i></div>
         <div class="min-w-0">
             <h5 class="brand-title">الأحياء والعلوم المتكاملة</h5>
             <span class="brand-sub">{{ user.full_name if user else 'الأستاذة نجوان' }}</span>
@@ -87,7 +87,10 @@
         </a>
     </nav>
 
-    <div class="sidebar-footer">
+    <div class="sidebar-footer d-flex flex-column gap-2">
+        <button type="button" class="btn btn-sm btn-outline-warning w-100 fw-bold" data-bs-toggle="modal" data-bs-target="#wipeAllDataModal">
+            <i class="fas fa-broom me-1"></i> مسح كافة البيانات
+        </button>
         <form method="POST" action="/logout">
             <input type="hidden" name="_csrf" value="{{ csrf_token }}">
             <button type="submit" class="btn-logout">
@@ -162,6 +165,30 @@
                     <button type="button" class="btn btn-light flex-fill" data-bs-dismiss="modal">إلغاء</button>
                 </div>
             </div>
+        </div>
+    </div>
+</div>
+
+<!-- نافذة مسح وتصفير كافة البيانات بكلمة سر خاصة -->
+<div class="modal fade" id="wipeAllDataModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered confirm-modal-dialog">
+        <div class="modal-content confirm-modal-content">
+            <form method="POST" action="/system/wipe-data">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <div class="modal-body text-center p-4">
+                    <div class="confirm-icon-ring is-danger mx-auto mb-3"><i class="fas fa-triangle-exclamation"></i></div>
+                    <h5 class="fw-800 mb-2" style="color:var(--navy-900)">مسح وتصفير كافة البيانات</h5>
+                    <p class="text-muted small mb-3">سيتم حذف جميع الفروع والطلاب والمجموعات والمدرسين والحضور والامتحانات والفواتير للبدء ببيانات حقيقية 100%. هذا الإجراء لا يمكن التراجع عنه.</p>
+                    <div class="text-start mb-3">
+                        <label class="form-label">كلمة السر السرية للتأكيد *</label>
+                        <input type="password" name="wipe_password" class="form-control text-center fw-bold" placeholder="أدخل كلمة السر" autocomplete="off" required>
+                    </div>
+                    <div class="d-flex gap-2 justify-content-center">
+                        <button type="submit" class="btn btn-danger flex-fill"><i class="fas fa-trash-can me-1"></i> مسح الكل نهائياً</button>
+                        <button type="button" class="btn btn-light flex-fill" data-bs-dismiss="modal">إلغاء</button>
+                    </div>
+                </div>
+            </form>
         </div>
     </div>
 </div>

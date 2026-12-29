@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إدارة الفروع والملخص المالي - نظام إدارة الطلاب</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com/">
+    <link rel="preconnect" href="https://fonts.gstatic.com/" crossorigin="">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./static/css/bootstrap.rtl.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="./static/css/dataTables.bootstrap5.min.css">
+    <link rel="stylesheet" href="./static/css/buttons.bootstrap5.min.css">
+    <link rel="stylesheet" href="./static/css/app.css">
+</head>
+<body>
+
+<div id="loginView" class="auth-body d-none">
+    <div class="auth-card">
+        <div class="auth-logo"><i class="fas fa-graduation-cap"></i></div>
+        <h4 class="text-center fw-bold mb-1" style="color:var(--navy-900)">نظام إدارة الطلاب</h4>
+        <p class="text-center text-muted small mb-4">سجّل الدخول لإدارة الفروع والطلاب والمالية</p>
+        <div id="loginError" class="alert alert-danger small py-2 rounded-3 mb-3 d-none"></div>
+        <form id="loginForm">
+            <div class="mb-3">
+                <label class="form-label" for="identifier">البريد الإلكتروني أو اسم المستخدم</label>
+                <input type="text" id="identifier" class="form-control" placeholder="demo@student.local" required>
+            </div>
+            <div class="mb-4">
+                <label class="form-label" for="password">كلمة المرور</label>
+                <input type="password" id="password" class="form-control" placeholder="••••••••" required>
+            </div>
+            <button type="submit" class="btn btn-primary w-100 py-2">
+                <i class="fas fa-right-to-bracket me-1"></i> تسجيل الدخول
+            </button>
+        </form>
+        <div class="demo-box">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="small fw-bold" style="color:var(--navy-900)"><i class="fas fa-bolt text-warning me-1"></i> بيانات الحساب التجريبي</span>
+                <button type="button" class="btn btn-sm btn-accent py-1 px-2" id="btnFillDemo">تعبئة تلقائية</button>
+            </div>
+            <div class="demo-cred-row"><span class="text-muted">المستخدم:</span><code>demo@student.local</code></div>
+            <div class="demo-cred-row"><span class="text-muted">كلمة المرور:</span><code>demo123</code></div>
+            <div class="demo-cred-row"><span class="text-muted">كود التجاوز:</span><code>1234</code></div>
+        </div>
+    </div>
+</div>
+
+<div id="appShell" class="d-none">
+    <aside class="app-sidebar no-print" id="appSidebar" aria-label="القائمة الرئيسية">
+        <div class="sidebar-brand">
+            <div class="brand-icon"><i class="fas fa-graduation-cap"></i></div>
+            <div class="min-w-0">
+                <h5 class="brand-title">نظام إدارة الطلاب</h5>
+                <span class="brand-sub" id="sidebarUserName">حساب تجريبي</span>
+            </div>
+        </div>
+
+        <nav class="sidebar-nav" id="sidebarNav">
+            <div class="nav-section-label">الرئيسية</div>
+            <a href="#dashboard" data-route="dashboard" class="nav-link"><i class="fas fa-gauge-high"></i><span>لوحة التحكم</span></a>
+
+            <div class="nav-section-label">إدارة المركز</div>
+            <a href="#branches" data-route="branches" class="nav-link active"><i class="fas fa-building"></i><span>الفروع والملخص</span></a>
+            <a href="#groups" data-route="groups" class="nav-link"><i class="fas fa-users"></i><span>المجموعات</span></a>
+            <a href="#students" data-route="students" class="nav-link"><i class="fas fa-user-graduate"></i><span>الطلاب</span></a>
+            <a href="#teachers" data-route="teachers" class="nav-link"><i class="fas fa-chalkboard-user"></i><span>المدرسون</span></a>
+            <a href="#rooms" data-route="rooms" class="nav-link"><i class="fas fa-door-open"></i><span>القاعات</span></a>
+            <a href="#schedule" data-route="schedule" class="nav-link"><i class="fas fa-calendar-week"></i><span>الجدول الأسبوعي</span></a>
+
+            <div class="nav-section-label">الحضور والامتحانات</div>
+            <a href="#attendance" data-route="attendance" class="nav-link"><i class="fas fa-clipboard-check"></i><span>تسجيل الحضور</span></a>
+            <a href="#exams" data-route="exams" class="nav-link"><i class="fas fa-file-lines"></i><span>الامتحانات</span></a>
+            <a href="#grades" data-route="grades" class="nav-link"><i class="fas fa-star"></i><span>الدرجات</span></a>
+
+            <div class="nav-section-label">المالية والمستحقات</div>
+            <a href="#finance" data-route="finance" class="nav-link"><i class="fas fa-coins"></i><span>المالية والتحصيل</span></a>
+            <a href="#payouts" data-route="payouts" class="nav-link"><i class="fas fa-hand-holding-dollar"></i><span>مستحقات المدرسين</span></a>
+
+            <div class="nav-section-label">التقارير والإدارة</div>
+            <a href="#reports" data-route="reports" class="nav-link"><i class="fas fa-chart-column"></i><span>التقارير والإحصائيات</span></a>
+            <a href="#users" data-route="users" class="nav-link"><i class="fas fa-user-shield"></i><span>المستخدمون والصلاحيات</span></a>
+            <a href="#security_logs" data-route="security_logs" class="nav-link"><i class="fas fa-shield-halved"></i><span>سجل الحماية</span></a>
+
+            <div class="nav-section-label">الحساب والنسخ الاحتياطي</div>
+            <a href="#security_2fa" data-route="security_2fa" class="nav-link"><i class="fas fa-qrcode"></i><span>المصادقة الثنائية</span></a>
+        </nav>
+
+        <div class="sidebar-footer d-flex flex-column gap-2">
+            <div class="d-flex gap-1">
+                <button type="button" class="btn btn-sm btn-outline-light flex-fill" id="btnExportBackup" title="تصدير نسخة احتياطية JSON"><i class="fas fa-download me-1"></i> نسخ</button>
+                <label class="btn btn-sm btn-outline-light flex-fill mb-0" title="استعادة نسخة احتياطية JSON" style="cursor:pointer">
+                    <i class="fas fa-upload me-1"></i> استعادة
+                    <input type="file" id="importBackupInput" accept=".json" class="d-none">
+                </label>
+            </div>
+            <button type="button" class="btn-logout" id="btnLogout">
+                <i class="fas fa-right-from-bracket"></i>
+                <span>تسجيل الخروج</span>
+            </button>
+        </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <div class="app-main">
+        <header class="app-topbar no-print">
+            <div class="d-flex align-items-center gap-2 min-w-0">
+                <button type="button" class="btn btn-sm btn-light d-lg-none" id="toggleSidebarBtn" aria-label="فتح القائمة">
+                    <i class="fas fa-bars"></i>
+                </button>
+                <h1 class="topbar-title" id="topbarTitle">إدارة الفروع والملخص المالي</h1>
+            </div>
+            <div class="topbar-meta">
+                <a href="#security_2fa" class="topbar-chip chip-2fa-off" id="chip2fa" title="المصادقة الثنائية">
+                    <i class="fas fa-shield-halved"></i>
+                    <span class="d-none d-sm-inline" id="chip2faText">تفعيل 2FA</span>
+                </a>
+                <span class="topbar-chip topbar-date">
+                    <i class="fas fa-calendar-day"></i>
+                    <span id="topbarDate"></span>
+                </span>
+            </div>
+        </header>
+
+        <main class="app-content anim-fade-up" id="pageContainer"></main>
+    </div>
+</div>
+
+<!-- مودال ديناميكي موحد -->
+<div class="modal fade" id="dynamicModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" id="dynamicModalDialog">
+        <div class="modal-content" id="dynamicModalContent"></div>
+    </div>
+</div>
+
+<!-- نافذة التأكيد الاحترافية الموحدة -->
+<div class="modal fade" id="appConfirmModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered confirm-modal-dialog">
+        <div class="modal-content confirm-modal-content">
+            <div class="modal-body text-center p-4">
+                <div class="confirm-icon-ring is-danger mx-auto mb-3"><i class="fas fa-trash-can"></i></div>
+                <h5 class="fw-800 mb-2" style="color:var(--navy-900)">تأكيد الحذف</h5>
+                <p class="text-muted small mb-4" id="appConfirmMessage"></p>
+                <div class="d-flex gap-2 justify-content-center">
+                    <button type="button" class="btn btn-danger flex-fill" id="appConfirmSubmitBtn">نعم، تأكيد</button>
+                    <button type="button" class="btn btn-light flex-fill" data-bs-dismiss="modal">إلغاء</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- نافذة الباركود -->
+<div class="modal fade" id="barcodeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content text-center">
+            <div class="modal-header"><h5 class="modal-title fw-bold">بطاقة الباركود</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body py-4">
+                <h6 class="fw-bold mb-1" id="barcodeLabel"></h6>
+                <small class="text-muted d-block mb-3" id="barcodeSub"></small>
+                <div id="barcodeDisplay" class="d-flex justify-content-center my-2"></div>
+                <code id="barcodeText" class="d-block mt-2 fw-bold"></code>
+            </div>
+            <div class="modal-footer justify-content-center">
+                <button type="button" class="btn btn-primary btn-sm" id="btnPrintBarcode"><i class="fas fa-print me-1"></i> طباعة</button>
+                <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">إغلاق</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="./static/js/jquery-3.7.1.min.js"></script>
+<script src="./static/js/bootstrap.bundle.min.js"></script>
+<script src="./static/js/jquery.dataTables.min.js"></script>
+<script src="./static/js/dataTables.bootstrap5.min.js"></script>
+<script src="./static/js/dataTables.buttons.min.js"></script>
+<script src="./static/js/buttons.bootstrap5.min.js"></script>
+<script src="./static/js/jszip.min.js"></script>
+<script src="./static/js/buttons.html5.min.js"></script>
+<script src="./static/js/buttons.print.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="./static/js/spa.js"></script>
+</body>
+</html>

@@ -3,22 +3,28 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>تسجيل الدخول - الأحياء والعلوم المتكاملة | الأستاذة نجوان</title>
+    <title>تسجيل الدخول - {{ site.site_name }} | {{ site.teacher_name }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com/">
     <link rel="preconnect" href="https://fonts.gstatic.com/" crossorigin="">
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/css/bootstrap.rtl.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <link rel="stylesheet" href="/static/css/app.css">
+    {% if theme_vars %}
+    <style>:root { {% for k, v in theme_vars.items() %}--{{ k }}: {{ v }}; {% endfor %} }</style>
+    {% endif %}
 </head>
 <body class="auth-body">
 
 <div class="auth-card" style="max-width:480px">
-    <div class="auth-logo"><i class="fas fa-dna"></i></div>
-    <h4 class="text-center fw-bold mb-1" style="color:var(--navy-900)">الأحياء والعلوم المتكاملة</h4>
+    <div class="auth-logo"><i class="fas {{ site.logo_icon or 'fa-dna' }}"></i></div>
+    <h4 class="text-center fw-bold mb-1" style="color:var(--navy-900)">{{ site.site_name }}</h4>
     <p class="text-center text-muted small mb-3">
-        {{ 'أدخل رمز المصادقة الثنائية (2FA) للمتابعة' if pending_2fa else 'منصة الأستاذة نجوان — بوابة الإدارة والمعلمين والطلاب وأولياء الأمور' }}
+        {{ 'أدخل رمز المصادقة الثنائية (2FA) للمتابعة' if pending_2fa else site.login_subtitle }}
     </p>
+    {% if site.announcement %}
+    <div class="alert alert-info small py-2 rounded-3 mb-3 text-center"><i class="fas fa-bullhorn me-1"></i> {{ site.announcement }}</div>
+    {% endif %}
 
     {% for kind, msg in flashes %}
     <div class="alert alert-{{ kind }} small py-2 rounded-3 mb-3">{{ msg }}</div>

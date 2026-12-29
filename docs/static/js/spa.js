@@ -9,9 +9,35 @@
 
     const STORAGE_KEY = 'student_system_db_v4';
     const AUTH_KEY = 'student_system_auth_v4';
+    const SITE_ADMIN_UNLOCK_KEY = 'site_admin_unlocked_v1';
     const SECRET_HASH = '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4';
     const MAX_ABSENCES = 3;
     const DAYS_AR = ['السبت', 'الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];
+
+    const DEFAULT_SETTINGS = {
+        site_name: 'الأحياء والعلوم المتكاملة',
+        teacher_name: 'الأستاذة نجوان',
+        login_subtitle: 'منصة الأستاذة نجوان — بوابة الإدارة والمعلمين والطلاب وأولياء الأمور',
+        contact_phone: '01012345678',
+        contact_address: 'مدينة نصر — المهندسين',
+        logo_icon: 'fa-dna',
+        theme_preset: 'biology',
+        announcement: '',
+        currency: 'ج.م',
+        max_absences: 3,
+        allow_student_reg: true,
+        allow_parent_reg: true,
+        require_student_code: true,
+        maintenance_mode: false,
+    };
+
+    const THEME_PRESETS = {
+        biology: { label: 'الأخضر البيئي (الأحياء — الافتراضي)', vars: { 'navy-950': '#061d15', 'navy-900': '#0c3527', 'navy-800': '#14533c', 'navy-700': '#1d7052', 'navy-600': '#258d67', accent: '#34d399', 'accent-dark': '#059669', 'bg-canvas': '#f1f8f4', 'bg-subtle': '#f5fbf7' } },
+        emerald_teal: { label: 'الزمردي الفيروزي', vars: { 'navy-950': '#042224', 'navy-900': '#083a3e', 'navy-800': '#0e5a60', 'navy-700': '#147980', 'navy-600': '#1b9aa3', accent: '#2dd4bf', 'accent-dark': '#0d9488', 'bg-canvas': '#eff9f9', 'bg-subtle': '#f4fcfc' } },
+        royal_navy: { label: 'الأزرق الكحلي الأكاديمي', vars: { 'navy-950': '#0b1730', 'navy-900': '#13264d', 'navy-800': '#1e3a73', 'navy-700': '#294f99', 'navy-600': '#3665bf', accent: '#60a5fa', 'accent-dark': '#2563eb', 'bg-canvas': '#f1f5fb', 'bg-subtle': '#f6f9fd' } },
+        forest_gold: { label: 'أخضر الغابة والذهبي', vars: { 'navy-950': '#0a1c12', 'navy-900': '#123120', 'navy-800': '#1d4b32', 'navy-700': '#286644', 'navy-600': '#348257', accent: '#fbbf24', 'accent-dark': '#d97706', 'bg-canvas': '#f6f8f2', 'bg-subtle': '#fafbf7' } },
+        purple_science: { label: 'البنفسجي العلمي', vars: { 'navy-950': '#1a1033', 'navy-900': '#2a1a54', 'navy-800': '#3f287a', 'navy-700': '#5536a3', 'navy-600': '#6d48cc', accent: '#c084fc', 'accent-dark': '#9333ea', 'bg-canvas': '#f6f3fb', 'bg-subtle': '#faf8fd' } },
+    };
 
     const PERM_MODULES = [
         { key: 'dashboard', label: 'لوحة التحكم', actions: ['view'] },
@@ -244,6 +270,7 @@
             ? { ...keepAdmin, role: 'admin', permissions: [...ROLE_PRESETS.admin.permissions] }
             : { id: 1, full_name: 'الأستاذة نجوان', username: 'admin', email: 'admin@nagwan.edu', password: 'admin123', role: 'admin', branch_id: null, permissions: [...ROLE_PRESETS.admin.permissions], is_active: 1, totp_enabled: 0, totp_secret: 'JBSWY3DPEHPK3PXP' };
         return {
+            settings: { ...(DB?.settings || DEFAULT_SETTINGS) },
             branches: [], teachers: [], rooms: [], groups: [], students: [], schedules: [],
             lectures: [], attendance: [], exams: [], grades: [], invoices: [], payments: [],
             expenses: [], payouts: [],
@@ -257,11 +284,56 @@
     function loadDB() {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
-            if (raw) return JSON.parse(raw);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                parsed.settings = { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) };
+                return parsed;
+            }
         } catch {}
         const d = seedData();
+        d.settings = { ...DEFAULT_SETTINGS };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(d));
         return d;
+    }
+
+    function getSettings() {
+        if (!DB.settings) DB.settings = { ...DEFAULT_SETTINGS };
+        return DB.settings;
+    }
+
+    function applySiteAppearance() {
+        const s = getSettings();
+        const preset = THEME_PRESETS[s.theme_preset] || THEME_PRESETS.biology;
+        const root = document.documentElement;
+        Object.entries(preset.vars).forEach(([k, v]) => root.style.setProperty(`--${k}`, v));
+
+        const iconCls = `fas ${s.logo_icon || 'fa-dna'}`;
+        const lIcon = document.getElementById('loginBrandIcon');
+        const sIcon = document.getElementById('sidebarBrandIcon');
+        if (lIcon) lIcon.className = iconCls;
+        if (sIcon) sIcon.className = iconCls;
+
+        const lTitle = document.getElementById('loginBrandTitle');
+        const sTitle = document.getElementById('sidebarBrandTitle');
+        const lSub = document.getElementById('loginBrandSubtitle');
+        if (lTitle) lTitle.textContent = s.site_name;
+        if (sTitle) sTitle.textContent = s.site_name;
+        if (lSub) lSub.textContent = s.login_subtitle;
+
+        const lAnn = document.getElementById('loginAnnouncement');
+        const barAnn = document.getElementById('siteAnnouncementBar');
+        const txtAnn = document.getElementById('siteAnnouncementText');
+        if (s.announcement && s.announcement.trim()) {
+            if (lAnn) { lAnn.innerHTML = `<i class="fas fa-bullhorn me-1"></i> ${esc(s.announcement)}`; lAnn.classList.remove('d-none'); }
+            if (barAnn && txtAnn) { txtAnn.textContent = s.announcement; barAnn.classList.remove('d-none'); barAnn.classList.add('d-flex'); }
+        } else {
+            if (lAnn) lAnn.classList.add('d-none');
+            if (barAnn) { barAnn.classList.add('d-none'); barAnn.classList.remove('d-flex'); }
+        }
+    }
+
+    function isSiteAdminUnlocked() {
+        return sessionStorage.getItem(SITE_ADMIN_UNLOCK_KEY) === '1';
     }
 
     let DB = loadDB();
@@ -464,7 +536,8 @@
             { route: 'users', perm: 'users.view', icon: 'fa-user-shield', title: 'المستخدمون والصلاحيات' },
             { route: 'security_logs', perm: 'security_logs.view', icon: 'fa-shield-halved', title: 'سجل الحماية' },
         ]},
-        { label: 'الحساب', items: [
+        { label: 'الحساب والتحكم', items: [
+            { route: 'site_admin', perm: 'admin_only', icon: 'fa-sliders', title: 'إدارة الموقع بالكامل' },
             { route: 'security_2fa', perm: null, icon: 'fa-qrcode', title: 'المصادقة الثنائية' },
         ]},
     ];
@@ -488,14 +561,19 @@
         reports: 'التقارير والإحصائيات',
         users: 'المستخدمون ومصفوفة الصلاحيات',
         security_logs: 'سجل الحماية والتدقيق',
+        site_admin: 'إدارة الموقع بالكامل',
         security_2fa: 'المصادقة الثنائية (2FA)',
     };
 
     function buildSidebar(activeRoute) {
         const nav = document.getElementById('sidebarNav');
+        const curUser = getAuthUser();
         let html = '';
         NAV_SECTIONS.forEach((sec) => {
-            const visible = sec.items.filter((it) => !it.perm || hasPerm(it.perm));
+            const visible = sec.items.filter((it) => {
+                if (it.perm === 'admin_only') return curUser?.role === 'admin';
+                return !it.perm || hasPerm(it.perm);
+            });
             if (!visible.length) return;
             html += `<div class="nav-section-label">${sec.label}</div>`;
             visible.forEach((it) => {
@@ -522,6 +600,7 @@
     }
 
     function render() {
+        applySiteAppearance();
         const user = getAuthUser();
         const loginView = document.getElementById('loginView');
         const appShell = document.getElementById('appShell');
@@ -534,13 +613,17 @@
         appShell.classList.remove('d-none');
 
         let route = (location.hash || '').replace('#', '').split('?')[0];
-        if (!TITLES[route] || (route !== 'security_2fa' && !hasPerm(route + '.view'))) {
+        const routeAllowed = route === 'security_2fa'
+            || (route === 'site_admin' && user.role === 'admin')
+            || (TITLES[route] && hasPerm(route + '.view'));
+        if (!TITLES[route] || !routeAllowed) {
             route = firstAllowedRoute(user);
             if (location.hash !== '#' + route) history.replaceState(null, '', '#' + route);
         }
 
+        const st = getSettings();
         document.getElementById('topbarTitle').textContent = TITLES[route];
-        document.title = TITLES[route] + ' - الأحياء والعلوم المتكاملة | الأستاذة نجوان';
+        document.title = `${TITLES[route]} - ${st.site_name} | ${st.teacher_name}`;
         document.getElementById('sidebarUserName').textContent = user.full_name;
         document.getElementById('roleBadgeText').textContent = ROLE_PRESETS[user.role]?.badge || user.role;
 
@@ -577,6 +660,7 @@
             reports: renderReports,
             users: renderUsers,
             security_logs: renderSecurityLogs,
+            site_admin: renderSiteAdmin,
             security_2fa: render2FA,
         };
         container.innerHTML = views[route]();
@@ -1476,6 +1560,98 @@
             c.querySelectorAll('[data-del-user]').forEach((b) => b.addEventListener('click', () => confirmAction('حذف المستخدم؟', () => { DB.users = DB.users.filter((x) => x.id !== Number(b.dataset.delUser)); saveDB(); render(); })));
         }
 
+        if (route === 'site_admin') {
+            document.getElementById('spaSiteUnlockForm')?.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const pwd = document.getElementById('spaSiteSecretPass').value;
+                if (await verifySecretPassword(pwd)) {
+                    sessionStorage.setItem(SITE_ADMIN_UNLOCK_KEY, '1');
+                    addLog('site_admin_unlocked', 'فتح لوحة إدارة الموقع بالكامل');
+                    showToast('success', 'تم فتح لوحة إدارة الموقع بنجاح');
+                    render();
+                } else {
+                    addLog('site_admin_unlock_failed', 'محاولة فتح لوحة إدارة الموقع بكلمة سر خاطئة', 'warning');
+                    showToast('danger', 'كلمة السر السرية غير صحيحة');
+                }
+            });
+            document.getElementById('btnLockSiteAdmin')?.addEventListener('click', () => {
+                sessionStorage.removeItem(SITE_ADMIN_UNLOCK_KEY);
+                showToast('info', 'تم قفل لوحة إدارة الموقع');
+                render();
+            });
+            document.getElementById('spaSiteIdentityForm')?.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const fd = new FormData(e.target);
+                const s = getSettings();
+                s.site_name = String(fd.get('site_name') || DEFAULT_SETTINGS.site_name).trim();
+                s.teacher_name = String(fd.get('teacher_name') || DEFAULT_SETTINGS.teacher_name).trim();
+                s.login_subtitle = String(fd.get('login_subtitle') || '').trim();
+                s.contact_phone = String(fd.get('contact_phone') || '').trim();
+                s.contact_address = String(fd.get('contact_address') || '').trim();
+                s.theme_preset = String(fd.get('theme_preset') || 'biology');
+                s.logo_icon = String(fd.get('logo_icon') || 'fa-dna');
+                s.announcement = String(fd.get('announcement') || '').trim();
+                addLog('site_settings_updated', 'تحديث هوية وألوان المنصة من لوحة إدارة الموقع');
+                saveDB();
+                showToast('success', 'تم حفظ وتطبيق الهوية والألوان فوراً');
+                render();
+            });
+            document.getElementById('spaSiteRulesForm')?.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const fd = new FormData(e.target);
+                const s = getSettings();
+                s.allow_student_reg = fd.get('allow_student_reg') === '1';
+                s.allow_parent_reg = fd.get('allow_parent_reg') === '1';
+                s.require_student_code = fd.get('require_student_code') === '1';
+                s.maintenance_mode = fd.get('maintenance_mode') === '1';
+                s.max_absences = Math.max(1, Number(fd.get('max_absences') || 3));
+                s.currency = String(fd.get('currency') || 'ج.م').trim();
+                addLog('site_rules_updated', 'تحديث قواعد التسجيل والنظام من لوحة إدارة الموقع');
+                saveDB();
+                showToast('success', 'تم حفظ قواعد النظام بنجاح');
+                render();
+            });
+            c.querySelectorAll('.spa-quick-pwd-form').forEach((f) => f.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const uid = Number(f.dataset.uid);
+                const newPw = f.querySelector('input[name="new_password"]').value.trim();
+                const u = byId(DB.users, uid);
+                if (u && newPw.length >= 4) {
+                    u.password = newPw;
+                    addLog('admin_password_reset', `تغيير كلمة مرور المستخدم ${u.username} من لوحة إدارة الموقع`, 'warning');
+                    saveDB();
+                    f.reset();
+                    showToast('success', `تم تحديث كلمة مرور ${u.full_name} بنجاح`);
+                }
+            }));
+            c.querySelectorAll('[data-site-toggle-user]').forEach((b) => b.addEventListener('click', () => {
+                const u = byId(DB.users, b.dataset.siteToggleUser);
+                if (!u || u.id === getAuthUser()?.id) return;
+                u.is_active = u.is_active ? 0 : 1;
+                addLog('admin_user_toggle', `تغيير حالة الحساب ${u.username} إلى ${u.is_active ? 'نشط' : 'موقوف'}`);
+                saveDB();
+                showToast('success', 'تم تحديث حالة الحساب');
+                render();
+            }));
+            document.getElementById('btnSiteBackupExport')?.addEventListener('click', () => document.getElementById('btnExportBackup')?.click());
+            document.getElementById('siteBackupRestoreInput')?.addEventListener('change', (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                    try {
+                        const parsed = JSON.parse(reader.result);
+                        if (!Array.isArray(parsed.branches) || !Array.isArray(parsed.users)) throw new Error('invalid');
+                        DB = parsed;
+                        DB.settings = { ...DEFAULT_SETTINGS, ...(DB.settings || {}) };
+                        saveDB(); showToast('success', 'تمت استعادة النسخة الاحتياطية بنجاح'); render();
+                    } catch { showToast('danger', 'ملف النسخة الاحتياطية غير صالح'); }
+                };
+                reader.readAsText(file);
+            });
+            document.getElementById('btnSiteWipeNow')?.addEventListener('click', () => document.getElementById('btnOpenWipeModal')?.click());
+        }
+
         if (route === 'security_2fa') {
             const box = document.getElementById('spaQrBox');
             const u = getAuthUser();
@@ -1655,6 +1831,190 @@
             if (s) Object.assign(s, obj); else DB.students.push(obj);
             saveDB(); closeModal(); showToast('success', 'تم حفظ بيانات الطالب'); render();
         });
+    }
+
+    function renderSiteAdmin() {
+        if (!isSiteAdminUnlocked()) {
+            return `
+            <div class="row justify-content-center my-4">
+                <div class="col-md-6 col-lg-5">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-body p-4 text-center">
+                            <div class="confirm-icon-ring mx-auto mb-3" style="background:var(--accent-soft);color:var(--navy-800)">
+                                <i class="fas fa-vault fa-lg"></i>
+                            </div>
+                            <h4 class="fw-bold mb-1" style="color:var(--navy-900)">لوحة إدارة الموقع بالكامل</h4>
+                            <p class="text-muted small mb-4">هذه الصفحة محمية بكلمة سر سرية للتحكم الكامل في هوية المنصة، الألوان، قواعد التسجيل، كلمات المرور، النسخ الاحتياطي، وتصفير البيانات.</p>
+                            <form id="spaSiteUnlockForm">
+                                <div class="mb-3 text-start">
+                                    <label class="form-label fw-bold" for="spaSiteSecretPass">كلمة السر السرية *</label>
+                                    <input type="password" id="spaSiteSecretPass" class="form-control text-center fw-bold py-2" placeholder="أدخل كلمة السر لفتح اللوحة" autocomplete="off" autofocus required>
+                                </div>
+                                <button type="submit" class="btn btn-primary w-100 py-2 fw-bold">
+                                    <i class="fas fa-unlock-keyhole me-1"></i> فتح لوحة إدارة الموقع
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        const s = getSettings();
+        const curUser = getAuthUser();
+        const quickCards = [
+            ['الفروع', DB.branches.length, 'fa-building', '#branches'],
+            ['المجموعات', DB.groups.length, 'fa-users', '#groups'],
+            ['الطلاب', DB.students.length, 'fa-user-graduate', '#students'],
+            ['أكواد الطلاب', DB.students.length, 'fa-id-badge', '#student_codes'],
+            ['المدرسون', DB.teachers.length, 'fa-chalkboard-user', '#teachers'],
+            ['القاعات', DB.rooms.length, 'fa-door-open', '#rooms'],
+            ['المحاضرات', DB.lectures.length, 'fa-clipboard-check', '#attendance'],
+            ['الامتحانات', DB.exams.length, 'fa-file-lines', '#exams'],
+            ['الفواتير', DB.invoices.length, 'fa-coins', '#finance'],
+            ['المستخدمون', DB.users.length, 'fa-user-shield', '#users'],
+            ['سجل الحماية', DB.security_logs.length, 'fa-shield-halved', '#security_logs'],
+            ['الجدول', DB.schedules.length, 'fa-calendar-week', '#schedule'],
+        ];
+        const icons = [
+            ['fa-dna', 'حمض نووي DNA — أحياء'],
+            ['fa-microscope', 'ميكروسكوب — علوم'],
+            ['fa-leaf', 'ورقة شجر — بيئة'],
+            ['fa-flask', 'دورق كيمياء وعلوم'],
+            ['fa-graduation-cap', 'قبعة تخرج أكاديمية'],
+            ['fa-book-open', 'كتاب مفتوح'],
+        ];
+
+        return `
+        <div class="page-head">
+            <div>
+                <h5><i class="fas fa-sliders text-success me-1"></i> غرفة التحكم الشاملة — إدارة الموقع بكل تفاصيله</h5>
+                <small>تحكم فوري في الهوية والألوان وقواعد التسجيل والحسابات والنسخ الاحتياطي والتصفير الكامل</small>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-outline-success btn-sm fw-bold" id="btnSiteBackupExport"><i class="fas fa-download me-1"></i> تصدير نسخة احتياطية</button>
+                <button type="button" class="btn btn-outline-danger btn-sm fw-bold" id="btnLockSiteAdmin"><i class="fas fa-lock me-1"></i> قفل اللوحة</button>
+            </div>
+        </div>
+
+        <div class="row g-2 mb-4">
+            ${quickCards.map(([lbl, cnt, ic, href]) => `
+            <div class="col-6 col-sm-4 col-md-3 col-xl-2">
+                <a href="${href}" class="card text-decoration-none h-100 border-0 shadow-xs">
+                    <div class="card-body py-2 px-3 d-flex align-items-center justify-content-between">
+                        <div><div class="small text-muted">${lbl}</div><div class="fs-5 fw-bold" style="color:var(--navy-900)">${cnt}</div></div>
+                        <i class="fas ${ic} text-success opacity-75 fs-5"></i>
+                    </div>
+                </a>
+            </div>`).join('')}
+        </div>
+
+        <ul class="nav nav-tabs mb-3" role="tablist">
+            <li class="nav-item"><button class="nav-link active fw-bold" data-bs-toggle="tab" data-bs-target="#spaTabIdentity" type="button"><i class="fas fa-palette me-1"></i> الهوية والألوان والإعلانات</button></li>
+            <li class="nav-item"><button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#spaTabRules" type="button"><i class="fas fa-gears me-1"></i> قواعد التسجيل والنظام</button></li>
+            <li class="nav-item"><button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#spaTabAccounts" type="button"><i class="fas fa-key me-1"></i> الحسابات وكلمات المرور (${DB.users.length})</button></li>
+            <li class="nav-item"><button class="nav-link fw-bold text-danger" data-bs-toggle="tab" data-bs-target="#spaTabDanger" type="button"><i class="fas fa-database me-1"></i> النسخ الاحتياطي والتصفير</button></li>
+        </ul>
+
+        <div class="tab-content">
+            <div class="tab-pane fade show active" id="spaTabIdentity">
+                <div class="card"><div class="card-body">
+                    <form id="spaSiteIdentityForm">
+                        <div class="row g-3">
+                            <div class="col-md-6"><label class="form-label fw-bold">اسم المنصة / الموقع *</label><input type="text" name="site_name" class="form-control" value="${esc(s.site_name)}" required></div>
+                            <div class="col-md-6"><label class="form-label fw-bold">اسم المعلمة / الإدارة *</label><input type="text" name="teacher_name" class="form-control" value="${esc(s.teacher_name)}" required></div>
+                            <div class="col-md-12"><label class="form-label fw-bold">العبارة الترحيبية في صفحة تسجيل الدخول</label><input type="text" name="login_subtitle" class="form-control" value="${esc(s.login_subtitle)}"></div>
+                            <div class="col-md-6"><label class="form-label">رقم الهاتف / واتساب التواصل</label><input type="text" name="contact_phone" class="form-control" value="${esc(s.contact_phone)}"></div>
+                            <div class="col-md-6"><label class="form-label">العنوان / الفروع</label><input type="text" name="contact_address" class="form-control" value="${esc(s.contact_address)}"></div>
+                            <div class="col-md-6"><label class="form-label fw-bold">نظام الألوان (الثيم)</label>
+                                <select name="theme_preset" class="form-select">${Object.entries(THEME_PRESETS).map(([k, v]) => `<option value="${k}" ${s.theme_preset === k ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select>
+                            </div>
+                            <div class="col-md-6"><label class="form-label fw-bold">أيقونة شعار المنصة</label>
+                                <select name="logo_icon" class="form-select">${icons.map(([ic, lbl]) => `<option value="${ic}" ${s.logo_icon === ic ? 'selected' : ''}>${esc(lbl)}</option>`).join('')}</select>
+                            </div>
+                            <div class="col-md-12"><label class="form-label fw-bold">شريط إعلان عام أعلى المنصة (اتركه فارغاً لإخفائه)</label><input type="text" name="announcement" class="form-control" value="${esc(s.announcement)}" placeholder="مثال: موعد الامتحان الشهري يوم الخميس الساعة 5 مساءً"></div>
+                        </div>
+                        <div class="mt-4"><button type="submit" class="btn btn-primary fw-bold px-4"><i class="fas fa-floppy-disk me-1"></i> حفظ وتطبيق التعديلات فوراً</button></div>
+                    </form>
+                </div></div>
+            </div>
+
+            <div class="tab-pane fade" id="spaTabRules">
+                <div class="card"><div class="card-body">
+                    <form id="spaSiteRulesForm">
+                        <div class="row g-3">
+                            <div class="col-md-6"><div class="form-check form-switch p-3 border rounded-3 bg-light">
+                                <input class="form-check-input ms-0 me-2" type="checkbox" id="spaSwStu" name="allow_student_reg" value="1" ${s.allow_student_reg ? 'checked' : ''}>
+                                <label class="form-check-label fw-bold" for="spaSwStu">السماح للطلاب بإنشاء حساب جديد</label>
+                                <div class="small text-muted">عند الإيقاف يُغلق التسجيل الذاتي للطلاب الجدد.</div>
+                            </div></div>
+                            <div class="col-md-6"><div class="form-check form-switch p-3 border rounded-3 bg-light">
+                                <input class="form-check-input ms-0 me-2" type="checkbox" id="spaSwPar" name="allow_parent_reg" value="1" ${s.allow_parent_reg ? 'checked' : ''}>
+                                <label class="form-check-label fw-bold" for="spaSwPar">السماح لأولياء الأمور بإنشاء حساب جديد</label>
+                                <div class="small text-muted">عند الإيقاف يُغلق التسجيل الذاتي لأولياء الأمور.</div>
+                            </div></div>
+                            <div class="col-md-6"><div class="form-check form-switch p-3 border rounded-3 bg-light">
+                                <input class="form-check-input ms-0 me-2" type="checkbox" id="spaSwCode" name="require_student_code" value="1" ${s.require_student_code ? 'checked' : ''}>
+                                <label class="form-check-label fw-bold" for="spaSwCode">إلزامية كود الطالب الصادر من المجموعة عند التسجيل</label>
+                                <div class="small text-muted">يُوصى بإبقائه مفعّلاً لحماية المنصة من الحسابات العشوائية.</div>
+                            </div></div>
+                            <div class="col-md-6"><div class="form-check form-switch p-3 border rounded-3 bg-light">
+                                <input class="form-check-input ms-0 me-2" type="checkbox" id="spaSwMaint" name="maintenance_mode" value="1" ${s.maintenance_mode ? 'checked' : ''}>
+                                <label class="form-check-label fw-bold text-danger" for="spaSwMaint">وضع الصيانة (إيقاف دخول غير المسؤول مؤقتاً)</label>
+                                <div class="small text-muted">يبقى المسؤول وحده قادراً على الدخول وإدارة المنصة.</div>
+                            </div></div>
+                            <div class="col-md-4"><label class="form-label fw-bold">حد الغياب للإنذار</label><input type="number" min="1" max="30" name="max_absences" class="form-control" value="${esc(s.max_absences)}"></div>
+                            <div class="col-md-4"><label class="form-label fw-bold">رمز العملة</label><input type="text" name="currency" class="form-control" value="${esc(s.currency)}"></div>
+                        </div>
+                        <div class="mt-4"><button type="submit" class="btn btn-primary fw-bold px-4"><i class="fas fa-check me-1"></i> حفظ قواعد النظام</button></div>
+                    </form>
+                </div></div>
+            </div>
+
+            <div class="tab-pane fade" id="spaTabAccounts">
+                <div class="card">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <span class="fw-bold"><i class="fas fa-users-gear text-success me-1"></i> التحكم السريع بالحسابات وكلمات المرور</span>
+                        <a href="#users" class="btn btn-sm btn-outline-primary"><i class="fas fa-user-shield me-1"></i> مصفوفة الصلاحيات الكاملة</a>
+                    </div>
+                    <div class="card-body"><div class="table-responsive"><table class="table table-hover align-middle">
+                        <thead><tr><th>الاسم</th><th>المستخدم / البريد</th><th>الدور</th><th>الحالة</th><th>تعيين كلمة مرور جديدة</th><th>إجراء</th></tr></thead>
+                        <tbody>${DB.users.map((u) => `
+                            <tr>
+                                <td class="fw-bold">${esc(u.full_name)}</td>
+                                <td><code>${esc(u.username)}</code><div class="small text-muted">${esc(u.email)}</div></td>
+                                <td><span class="badge badge-soft-primary">${esc(ROLE_PRESETS[u.role]?.badge || u.role)}</span></td>
+                                <td>${u.is_active ? '<span class="badge bg-success">نشط</span>' : '<span class="badge bg-danger">موقوف</span>'}</td>
+                                <td>
+                                    <form class="d-flex gap-1 spa-quick-pwd-form" data-uid="${u.id}">
+                                        <input type="text" name="new_password" class="form-control form-control-sm" placeholder="كلمة مرور جديدة" minlength="4" required style="max-width:160px">
+                                        <button type="submit" class="btn btn-sm btn-outline-success">تحديث</button>
+                                    </form>
+                                </td>
+                                <td>${u.id !== curUser?.id ? `<button type="button" class="btn btn-sm btn-outline-${u.is_active ? 'warning' : 'success'}" data-site-toggle-user="${u.id}">${u.is_active ? 'إيقاف' : 'تفعيل'}</button>` : '<span class="small text-muted">حسابك الحالي</span>'}</td>
+                            </tr>`).join('')}</tbody>
+                    </table></div></div>
+                </div>
+            </div>
+
+            <div class="tab-pane fade" id="spaTabDanger">
+                <div class="row g-3">
+                    <div class="col-md-6"><div class="card h-100"><div class="card-body">
+                        <h6 class="fw-bold mb-2"><i class="fas fa-download text-success me-1"></i> النسخ الاحتياطي واستعادة البيانات</h6>
+                        <p class="small text-muted">احفظ نسخة كاملة من بيانات المنصة وإعداداتها في ملف JSON أو استعدها في أي وقت.</p>
+                        <label class="btn btn-primary btn-sm fw-bold mb-0" style="cursor:pointer">
+                            <i class="fas fa-upload me-1"></i> استعادة من ملف JSON
+                            <input type="file" id="siteBackupRestoreInput" accept=".json" class="d-none">
+                        </label>
+                    </div></div></div>
+                    <div class="col-md-6"><div class="card h-100 border-danger"><div class="card-body">
+                        <h6 class="fw-bold text-danger mb-2"><i class="fas fa-triangle-exclamation me-1"></i> مسح وتصفير كافة البيانات</h6>
+                        <p class="small text-muted">مسح جميع البيانات التجريبية للبدء ببيانات حقيقية 100% مع الاحتفاظ بحسابك وإعدادات المنصة.</p>
+                        <button type="button" class="btn btn-danger btn-sm fw-bold" id="btnSiteWipeNow"><i class="fas fa-trash-can me-1"></i> مسح وتصفير كافة البيانات</button>
+                    </div></div></div>
+                </div>
+            </div>
+        </div>`;
     }
 
     function openStudentProfile(sid) {
@@ -1843,6 +2203,9 @@
             const pw = document.getElementById('password').value;
             const u = DB.users.find((x) => x.is_active && (x.email.toLowerCase() === id || x.username.toLowerCase() === id) && x.password === pw);
             if (!u) return showAuthAlert('danger', 'بيانات الدخول غير صحيحة أو الحساب موقوف.');
+            if (getSettings().maintenance_mode && u.role !== 'admin') {
+                return showAuthAlert('warning', 'المنصة في وضع الصيانة المؤقت حالياً — يرجى المحاولة لاحقاً.');
+            }
             setAuthUser(u);
             addLog('login_success', `تسجيل دخول (${ROLE_PRESETS[u.role]?.badge || u.role}): ${u.full_name}`);
             location.hash = '#' + firstAllowedRoute(u);
@@ -1852,8 +2215,12 @@
         // Self-Registration (ONLY Student & Parent — MANDATORY Student Code for BOTH!)
         document.getElementById('registerForm').addEventListener('submit', (e) => {
             e.preventDefault();
+            const cfg = getSettings();
+            if (cfg.maintenance_mode) return showAuthAlert('warning', 'المنصة في وضع الصيانة المؤقت حالياً — التسجيل متوقف مؤقتاً.');
             const role = document.querySelector('input[name="reg_role"]:checked').value;
             if (role !== 'student' && role !== 'parent') return showAuthAlert('danger', 'التسجيل الذاتي متاح للطلاب وأولياء الأمور فقط.');
+            if (role === 'student' && !cfg.allow_student_reg) return showAuthAlert('warning', 'التسجيل الذاتي للطلاب متوقف حالياً من إدارة المنصة.');
+            if (role === 'parent' && !cfg.allow_parent_reg) return showAuthAlert('warning', 'التسجيل الذاتي لأولياء الأمور متوقف حالياً من إدارة المنصة.');
             const stuCode = document.getElementById('regMandatoryCode').value.trim().toUpperCase();
             const name = document.getElementById('regName').value.trim();
             const email = document.getElementById('regEmail').value.trim().toLowerCase();
@@ -1942,6 +2309,7 @@
         });
 
         document.getElementById('btnLogout').addEventListener('click', () => {
+            sessionStorage.removeItem(SITE_ADMIN_UNLOCK_KEY);
             setAuthUser(null);
             render();
         });

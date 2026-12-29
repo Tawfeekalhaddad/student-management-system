@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token }}">
-    <title>{{ page_title }} - الأحياء والعلوم المتكاملة | أ. نجوان</title>
+    <title>{{ page_title }} - {{ site.site_name }} | {{ site.teacher_name }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com/">
     <link rel="preconnect" href="https://fonts.gstatic.com/" crossorigin="">
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -13,15 +13,18 @@
     <link rel="stylesheet" href="/static/css/dataTables.bootstrap5.min.css">
     <link rel="stylesheet" href="/static/css/buttons.bootstrap5.min.css">
     <link rel="stylesheet" href="/static/css/app.css">
+    {% if theme_vars %}
+    <style>:root { {% for k, v in theme_vars.items() %}--{{ k }}: {{ v }}; {% endfor %} }</style>
+    {% endif %}
 </head>
 <body>
 
 <aside class="app-sidebar no-print" id="appSidebar" aria-label="القائمة الرئيسية">
     <div class="sidebar-brand">
-        <div class="brand-icon"><i class="fas fa-dna"></i></div>
+        <div class="brand-icon"><i class="fas {{ site.logo_icon or 'fa-dna' }}"></i></div>
         <div class="min-w-0">
-            <h5 class="brand-title">الأحياء والعلوم المتكاملة</h5>
-            <span class="brand-sub">{{ user.full_name if user else 'الأستاذة نجوان' }}</span>
+            <h5 class="brand-title">{{ site.site_name }}</h5>
+            <span class="brand-sub">{{ user.full_name if user else site.teacher_name }}</span>
         </div>
     </div>
 
@@ -78,7 +81,12 @@
         {% if has_perm('security.view') %}<a href="/security/logs" class="nav-link {{ 'active' if active_page == 'security_logs' else '' }}"><i class="fas fa-shield-halved"></i><span>سجل الحماية</span></a>{% endif %}
         {% endif %}
 
-        <div class="nav-section-label">الحساب</div>
+        <div class="nav-section-label">الحساب والتحكم</div>
+        {% if user and user.role == 'owner' %}
+        <a href="/site-admin" class="nav-link {{ 'active' if active_page == 'site_admin' else '' }}">
+            <i class="fas fa-sliders"></i><span>إدارة الموقع بالكامل</span>
+        </a>
+        {% endif %}
         <a href="/security/2fa" class="nav-link {{ 'active' if active_page == 'security_2fa' else '' }}">
             <i class="fas fa-qrcode"></i><span>المصادقة الثنائية</span>
         </a>
@@ -138,6 +146,12 @@
     </header>
 
     <main class="app-content anim-fade-up">
+        {% if site.announcement %}
+        <div class="alert alert-info d-flex align-items-center gap-2 rounded-3 mb-3 no-print">
+            <i class="fas fa-bullhorn"></i>
+            <span class="fw-semibold">{{ site.announcement }}</span>
+        </div>
+        {% endif %}
         {% for kind, msg in flashes %}
         <div class="alert alert-{{ kind }} auto-dismiss-alert d-flex align-items-center gap-2 rounded-3 mb-3 no-print">
             <i class="fas fa-{{ 'circle-check' if kind == 'success' else ('triangle-exclamation' if kind == 'warning' else 'circle-xmark') }}"></i>

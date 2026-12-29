@@ -247,6 +247,11 @@ def init_db():
             severity TEXT DEFAULT 'info',
             created_at TEXT DEFAULT CURRENT_TIMESTAMP
         );
+
+        CREATE TABLE IF NOT EXISTS site_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT DEFAULT ''
+        );
         """
     )
 
@@ -255,11 +260,77 @@ def init_db():
     if "code_prefix" not in cols:
         cur.execute("ALTER TABLE groups ADD COLUMN code_prefix TEXT DEFAULT ''")
 
+    ensure_default_settings(con)
+
     if cur.execute("SELECT COUNT(*) FROM branches").fetchone()[0] == 0:
         seed_demo_data(con)
 
     con.commit()
     con.close()
+
+
+DEFAULT_SITE_SETTINGS = {
+    "site_name": "الأحياء والعلوم المتكاملة",
+    "teacher_name": "الأستاذة نجوان",
+    "login_subtitle": "منصة الأستاذة نجوان — بوابة الإدارة والمعلمين والطلاب وأولياء الأمور",
+    "contact_phone": "01012345678",
+    "contact_address": "مدينة نصر — المهندسين",
+    "logo_icon": "fa-dna",
+    "theme_preset": "biology",
+    "announcement": "",
+    "currency": "ج.م",
+    "max_absences": "3",
+    "allow_student_reg": "1",
+    "allow_parent_reg": "1",
+    "require_student_code": "1",
+    "maintenance_mode": "0",
+}
+
+THEME_PRESETS = {
+    "biology": {
+        "label": "الأخضر البيئي (الأحياء — الافتراضي)",
+        "vars": {"navy-950": "#061d15", "navy-900": "#0c3527", "navy-800": "#14533c", "navy-700": "#1d7052", "navy-600": "#258d67", "accent": "#34d399", "accent-dark": "#059669", "bg-canvas": "#f1f8f4", "bg-subtle": "#f5fbf7"},
+    },
+    "emerald_teal": {
+        "label": "الزمردي الفيروزي",
+        "vars": {"navy-950": "#042224", "navy-900": "#083a3e", "navy-800": "#0e5a60", "navy-700": "#147980", "navy-600": "#1b9aa3", "accent": "#2dd4bf", "accent-dark": "#0d9488", "bg-canvas": "#eff9f9", "bg-subtle": "#f4fcfc"},
+    },
+    "royal_navy": {
+        "label": "الأزرق الكحلي الأكاديمي",
+        "vars": {"navy-950": "#0b1730", "navy-900": "#13264d", "navy-800": "#1e3a73", "navy-700": "#294f99", "navy-600": "#3665bf", "accent": "#60a5fa", "accent-dark": "#2563eb", "bg-canvas": "#f1f5fb", "bg-subtle": "#f6f9fd"},
+    },
+    "forest_gold": {
+        "label": "أخضر الغابة والذهبي",
+        "vars": {"navy-950": "#0a1c12", "navy-900": "#123120", "navy-800": "#1d4b32", "navy-700": "#286644", "navy-600": "#348257", "accent": "#fbbf24", "accent-dark": "#d97706", "bg-canvas": "#f6f8f2", "bg-subtle": "#fafbf7"},
+    },
+    "purple_science": {
+        "label": "البنفسجي العلمي",
+        "vars": {"navy-950": "#1a1033", "navy-900": "#2a1a54", "navy-800": "#3f287a", "navy-700": "#5536a3", "navy-600": "#6d48cc", "accent": "#c084fc", "accent-dark": "#9333ea", "bg-canvas": "#f6f3fb", "bg-subtle": "#faf8fd"},
+    },
+}
+
+
+def ensure_default_settings(con: sqlite3.Connection):
+    for k, v in DEFAULT_SITE_SETTINGS.items():
+        con.execute("INSERT OR IGNORE INTO site_settings (key, value) VALUES (?, ?)", (k, v))
+
+
+def get_site_settings(con: sqlite3.Connection) -> dict:
+    ensure_default_settings(con)
+    rows = con.execute("SELECT key, value FROM site_settings").fetchall()
+    out = dict(DEFAULT_SITE_SETTINGS)
+    for r in rows:
+        out[r["key"]] = r["value"]
+    return out
+
+
+def save_site_settings(con: sqlite3.Connection, updates: dict):
+    for k, v in updates.items():
+        if k in DEFAULT_SITE_SETTINGS:
+            con.execute(
+                "INSERT INTO site_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (k, str(v)),
+            )
 
 
 def seed_demo_data(con: sqlite3.Connection):

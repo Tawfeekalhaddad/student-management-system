@@ -1,0 +1,293 @@
+{% extends "base.html" %}
+{% block content %}
+
+{% if not unlocked %}
+<div class="row justify-content-center my-4">
+    <div class="col-md-6 col-lg-5">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4 text-center">
+                <div class="confirm-icon-ring mx-auto mb-3" style="background:var(--accent-soft);color:var(--navy-800)">
+                    <i class="fas fa-vault fa-lg"></i>
+                </div>
+                <h4 class="fw-bold mb-1" style="color:var(--navy-900)">لوحة إدارة الموقع بالكامل</h4>
+                <p class="text-muted small mb-4">هذه الصفحة محمية بكلمة سر سرية للتحكم الكامل في هوية المنصة، الألوان، قواعد التسجيل، كلمات المرور، النسخ الاحتياطي، وتصفير البيانات.</p>
+                <form method="POST" action="/site-admin/unlock">
+                    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                    <div class="mb-3 text-start">
+                        <label class="form-label fw-bold" for="adminSecretPass">كلمة السر السرية *</label>
+                        <input type="password" id="adminSecretPass" name="secret_password" class="form-control text-center fw-bold py-2" placeholder="أدخل كلمة السر لفتح اللوحة" autocomplete="off" autofocus required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 py-2 fw-bold">
+                        <i class="fas fa-unlock-keyhole me-1"></i> فتح لوحة إدارة الموقع
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% else %}
+<div class="page-head">
+    <div>
+        <h5><i class="fas fa-sliders text-success me-1"></i> غرفة التحكم الشاملة — إدارة الموقع بكل تفاصيله</h5>
+        <small>تحكم فوري في الهوية والألوان وقواعد التسجيل والحسابات والنسخ الاحتياطي والتصفير الكامل</small>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/site-admin/backup" class="btn btn-outline-success btn-sm fw-bold"><i class="fas fa-download me-1"></i> تصدير نسخة احتياطية</a>
+        <form method="POST" action="/site-admin/lock" class="d-inline">
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+            <button type="submit" class="btn btn-outline-danger btn-sm fw-bold"><i class="fas fa-lock me-1"></i> قفل اللوحة</button>
+        </form>
+    </div>
+</div>
+
+<!-- ملخص شامل لكل تفاصيل المنصة مع وصول سريع -->
+<div class="row g-2 mb-4">
+    {% set quick_cards = [
+        ('الفروع', stats.branches, 'fa-building', '/branches'),
+        ('المجموعات', stats.groups, 'fa-users', '/groups'),
+        ('الطلاب', stats.students, 'fa-user-graduate', '/students'),
+        ('أكواد الطلاب', stats.students, 'fa-id-badge', '/student-codes'),
+        ('المدرسون', stats.teachers, 'fa-chalkboard-user', '/teachers'),
+        ('القاعات', stats.rooms, 'fa-door-open', '/rooms'),
+        ('المحاضرات', stats.lectures, 'fa-clipboard-check', '/attendance'),
+        ('الامتحانات', stats.exams, 'fa-file-lines', '/exams'),
+        ('الفواتير', stats.invoices, 'fa-coins', '/finance'),
+        ('المستخدمون', stats.users, 'fa-user-shield', '/users'),
+        ('سجل الحماية', stats.logs, 'fa-shield-halved', '/security/logs'),
+        ('الجدول', stats.schedules, 'fa-calendar-week', '/schedule')
+    ] %}
+    {% for label, count, icon, link in quick_cards %}
+    <div class="col-6 col-sm-4 col-md-3 col-xl-2">
+        <a href="{{ link }}" class="card text-decoration-none h-100 border-0 shadow-xs">
+            <div class="card-body py-2 px-3 d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="small text-muted">{{ label }}</div>
+                    <div class="fs-5 fw-bold" style="color:var(--navy-900)">{{ count }}</div>
+                </div>
+                <i class="fas {{ icon }} text-success opacity-75 fs-5"></i>
+            </div>
+        </a>
+    </div>
+    {% endfor %}
+</div>
+
+<ul class="nav nav-tabs mb-3" role="tablist">
+    <li class="nav-item"><button class="nav-link active fw-bold" data-bs-toggle="tab" data-bs-target="#tabIdentity" type="button"><i class="fas fa-palette me-1"></i> الهوية والألوان والإعلانات</button></li>
+    <li class="nav-item"><button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#tabRules" type="button"><i class="fas fa-gears me-1"></i> قواعد التسجيل والنظام</button></li>
+    <li class="nav-item"><button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#tabAccounts" type="button"><i class="fas fa-key me-1"></i> الحسابات وكلمات المرور ({{ all_users|length }})</button></li>
+    <li class="nav-item"><button class="nav-link fw-bold text-danger" data-bs-toggle="tab" data-bs-target="#tabDanger" type="button"><i class="fas fa-database me-1"></i> النسخ الاحتياطي والتصفير</button></li>
+</ul>
+
+<div class="tab-content">
+    <!-- 1. الهوية والألوان -->
+    <div class="tab-pane fade show active" id="tabIdentity">
+        <div class="card">
+            <div class="card-body">
+                <form method="POST" action="/site-admin/settings">
+                    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                    <input type="hidden" name="section" value="identity">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">اسم المنصة / الموقع *</label>
+                            <input type="text" name="site_name" class="form-control" value="{{ site.site_name }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">اسم المعلمة / الإدارة *</label>
+                            <input type="text" name="teacher_name" class="form-control" value="{{ site.teacher_name }}" required>
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label fw-bold">العبارة الترحيبية في صفحة تسجيل الدخول</label>
+                            <input type="text" name="login_subtitle" class="form-control" value="{{ site.login_subtitle }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">رقم الهاتف / واتساب التواصل</label>
+                            <input type="text" name="contact_phone" class="form-control" value="{{ site.contact_phone }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">العنوان / الفروع</label>
+                            <input type="text" name="contact_address" class="form-control" value="{{ site.contact_address }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">نظام الألوان (الثيم)</label>
+                            <select name="theme_preset" class="form-select">
+                                {% for key, t in theme_presets.items() %}
+                                <option value="{{ key }}" {{ 'selected' if site.theme_preset == key else '' }}>{{ t.label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">أيقونة شعار المنصة</label>
+                            <select name="logo_icon" class="form-select">
+                                {% set icons = [('fa-dna', 'حمض نووي DNA — أحياء'), ('fa-microscope', 'ميكروسكوب — علوم'), ('fa-leaf', 'ورقة شجر — بيئة'), ('fa-flask', 'دورق كيمياء وعلوم'), ('fa-graduation-cap', 'قبعة تخرج أكاديمية'), ('fa-book-open', 'كتاب مفتوح')] %}
+                                {% for ic, lbl in icons %}
+                                <option value="{{ ic }}" {{ 'selected' if site.logo_icon == ic else '' }}>{{ lbl }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label fw-bold">شريط إعلان عام أعلى المنصة (اتركه فارغاً لإخفائه)</label>
+                            <input type="text" name="announcement" class="form-control" value="{{ site.announcement }}" placeholder="مثال: موعد الامتحان الشهري يوم الخميس الساعة 5 مساءً">
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-primary fw-bold px-4"><i class="fas fa-floppy-disk me-1"></i> حفظ وتطبيق التعديلات فوراً</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. قواعد التسجيل والنظام -->
+    <div class="tab-pane fade" id="tabRules">
+        <div class="card">
+            <div class="card-body">
+                <form method="POST" action="/site-admin/settings">
+                    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                    <input type="hidden" name="section" value="rules">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="form-check form-switch p-3 border rounded-3 bg-light">
+                                <input class="form-check-input ms-0 me-2" type="checkbox" id="swStuReg" name="allow_student_reg" value="1" {{ 'checked' if site.allow_student_reg == '1' else '' }}>
+                                <label class="form-check-label fw-bold" for="swStuReg">السماح للطلاب بإنشاء حساب جديد</label>
+                                <div class="small text-muted">عند الإيقاف لن يستطيع أي طالب جديد التسجيل من صفحة الدخول.</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-check form-switch p-3 border rounded-3 bg-light">
+                                <input class="form-check-input ms-0 me-2" type="checkbox" id="swParReg" name="allow_parent_reg" value="1" {{ 'checked' if site.allow_parent_reg == '1' else '' }}>
+                                <label class="form-check-label fw-bold" for="swParReg">السماح لأولياء الأمور بإنشاء حساب جديد</label>
+                                <div class="small text-muted">عند الإيقاف لن يستطيع أي ولي أمر جديد التسجيل ذاتياً.</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-check form-switch p-3 border rounded-3 bg-light">
+                                <input class="form-check-input ms-0 me-2" type="checkbox" id="swReqCode" name="require_student_code" value="1" {{ 'checked' if site.require_student_code == '1' else '' }}>
+                                <label class="form-check-label fw-bold" for="swReqCode">إلزامية كود الطالب الصادر من المجموعة عند التسجيل</label>
+                                <div class="small text-muted">يُوصى بإبقائه مفعّلاً لمنع أي حسابات عشوائية غير مرتبطة بمجموعاتك.</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-check form-switch p-3 border rounded-3 bg-light">
+                                <input class="form-check-input ms-0 me-2" type="checkbox" id="swMaint" name="maintenance_mode" value="1" {{ 'checked' if site.maintenance_mode == '1' else '' }}>
+                                <label class="form-check-label fw-bold text-danger" for="swMaint">وضع الصيانة (إيقاف دخول الطلاب وأولياء الأمور مؤقتاً)</label>
+                                <div class="small text-muted">يبقى المسؤول فقط قادراً على الدخول وإدارة الموقع.</div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold">حد الغياب للإنذار (عدد المحاضرات)</label>
+                            <input type="number" min="1" max="30" name="max_absences" class="form-control" value="{{ site.max_absences }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold">رمز العملة</label>
+                            <input type="text" name="currency" class="form-control" value="{{ site.currency }}">
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-primary fw-bold px-4"><i class="fas fa-check me-1"></i> حفظ قواعد النظام</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. إدارة الحسابات وكلمات المرور -->
+    <div class="tab-pane fade" id="tabAccounts">
+        <div class="card">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <span class="fw-bold"><i class="fas fa-users-gear text-success me-1"></i> التحكم السريع بالحسابات وكلمات المرور</span>
+                <a href="/users" class="btn btn-sm btn-outline-primary"><i class="fas fa-user-shield me-1"></i> مصفوفة الصلاحيات الكاملة</a>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>الاسم</th>
+                                <th>المستخدم / البريد</th>
+                                <th>الدور</th>
+                                <th>الحالة</th>
+                                <th>تعيين كلمة مرور جديدة</th>
+                                <th>إجراء</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for u in all_users %}
+                            <tr>
+                                <td class="fw-bold">{{ u.full_name }}</td>
+                                <td><code>{{ u.username }}</code><div class="small text-muted">{{ u.email }}</div></td>
+                                <td><span class="badge badge-soft-primary">{{ u.role }}</span></td>
+                                <td>
+                                    {% if u.is_active %}
+                                    <span class="badge bg-success">نشط</span>
+                                    {% else %}
+                                    <span class="badge bg-danger">موقوف</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <form method="POST" action="/site-admin/user-password" class="d-flex gap-1">
+                                        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                                        <input type="hidden" name="user_id" value="{{ u.id }}">
+                                        <input type="text" name="new_password" class="form-control form-control-sm" placeholder="كلمة مرور جديدة" minlength="4" required style="max-width:160px">
+                                        <button type="submit" class="btn btn-sm btn-outline-success">تحديث</button>
+                                    </form>
+                                </td>
+                                <td>
+                                    {% if u.id != user.id %}
+                                    <form method="POST" action="/site-admin/user-toggle" class="d-inline">
+                                        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                                        <input type="hidden" name="user_id" value="{{ u.id }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-{{ 'warning' if u.is_active else 'success' }}">
+                                            {{ 'إيقاف' if u.is_active else 'تفعيل' }}
+                                        </button>
+                                    </form>
+                                    {% else %}
+                                    <span class="small text-muted">حسابك الحالي</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. النسخ الاحتياطي والاستعادة والتصفير -->
+    <div class="tab-pane fade" id="tabDanger">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h6 class="fw-bold mb-2"><i class="fas fa-download text-success me-1"></i> النسخ الاحتياطي واستعادة البيانات</h6>
+                        <p class="small text-muted">احفظ نسخة كاملة من قاعدة البيانات (الفروع، المجموعات، الطلاب، الدرجات، الحضور، الفواتير، الإعدادات) في ملف JSON أو استعد نسخة سابقة.</p>
+                        <a href="/site-admin/backup" class="btn btn-success btn-sm fw-bold mb-3"><i class="fas fa-file-arrow-down me-1"></i> تحميل نسخة احتياطية الآن</a>
+                        <hr>
+                        <form method="POST" action="/site-admin/restore" enctype="multipart/form-data">
+                            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                            <label class="form-label small fw-bold">استعادة من ملف JSON</label>
+                            <div class="input-group input-group-sm">
+                                <input type="file" name="backup_file" accept=".json" class="form-control" required>
+                                <button type="submit" class="btn btn-primary fw-bold">استعادة</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card h-100 border-danger">
+                    <div class="card-body">
+                        <h6 class="fw-bold text-danger mb-2"><i class="fas fa-triangle-exclamation me-1"></i> مسح وتصفير البيانات / إعادة التجربة</h6>
+                        <p class="small text-muted">يمكنك مسح كافة البيانات التجريبية للبدء ببياناتك الحقيقية 100% مع الاحتفاظ بحسابك وإعدادات المنصة.</p>
+                        <button type="button" class="btn btn-danger btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#wipeAllDataModal">
+                            <i class="fas fa-trash-can me-1"></i> مسح وتصفير كافة البيانات
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

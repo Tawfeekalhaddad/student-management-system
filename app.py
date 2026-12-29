@@ -19,7 +19,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from db import DAYS_AR, generate_group_student_code, get_db, init_db, log_security_event
+from db import (
+    DAYS_AR,
+    THEME_PRESETS,
+    generate_group_student_code,
+    get_db,
+    get_site_settings,
+    init_db,
+    log_security_event,
+    save_site_settings,
+)
 from security import (
     ALL_PERMISSIONS,
     PERMISSION_MODULES,
@@ -60,6 +69,7 @@ jinja_env.filters["money"] = fmt_money
 jinja_env.filters["tojson_ar"] = to_json_attr
 
 FLASH_STORE: dict[str, list[tuple[str, str]]] = {}
+SITE_ADMIN_UNLOCKED: set[str] = set()
 
 
 def parse_multipart(body: bytes, content_type: str) -> tuple[dict[str, list[str]], dict[str, tuple[str, bytes]]]:
@@ -231,6 +241,12 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
     def _render(self, template_name: str, sess: dict | None, user: dict | None, active_page: str = "", page_title: str = "", **ctx):
         tpl = jinja_env.get_template(template_name)
         flashes = self._pop_flashes(sess["token"] if sess else "anon")
+        con_s = get_db()
+        try:
+            site = get_site_settings(con_s)
+        finally:
+            con_s.close()
+        preset = THEME_PRESETS.get(site.get("theme_preset", "biology"), THEME_PRESETS["biology"])
         ctx.update(
             {
                 "user": user,
@@ -242,6 +258,8 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
                 "flashes": flashes,
                 "has_perm": lambda p: user_has_perm(user, p),
                 "days_ar": DAYS_AR,
+                "site": site,
+                "theme_vars": preset["vars"],
             }
         )
         html_out = tpl.render(**ctx).encode("utf-8")
@@ -355,6 +373,10 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
                 return self._page_security_logs(con, sess, user)
             if path == "/security/2fa":
                 return self._page_security_2fa(con, sess, user)
+            if path == "/site-admin":
+                return self._page_site_admin(con, sess, user)
+            if path == "/site-admin/backup":
+                return self._get_site_admin_backup(con, sess, user)
 
             self._send_bytes("<h1>404 - الصفحة غير موجودة</h1>".encode("utf-8"), 404)
         finally:
@@ -387,6 +409,7 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
                 return self._redirect(self.headers.get("Referer", "/branches"))
 
             if path == "/logout":
+                SITE_ADMIN_UNLOCKED.discard(sess["token"])
                 log_security_event(con, user, "logout", "تسجيل خروج من النظام", self._client_ip())
                 con.execute("DELETE FROM sessions WHERE token=?", (sess["token"],))
                 con.commit()
@@ -434,6 +457,12 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
                 "/security/2fa/dismiss": self._post_2fa_dismiss,
                 "/system/wipe-data": self._post_wipe_data,
                 "/portal/parent/link": self._post_parent_link,
+                "/site-admin/unlock": self._post_site_admin_unlock,
+                "/site-admin/lock": self._post_site_admin_lock,
+                "/site-admin/settings": self._post_site_admin_settings,
+                "/site-admin/user-password": self._post_site_admin_user_password,
+                "/site-admin/user-toggle": self._post_site_admin_user_toggle,
+                "/site-admin/restore": lambda c, s, u, f: self._post_site_admin_restore(c, s, u, f, files),
             }
             handler = routes.get(path)
             if handler:
@@ -472,6 +501,10 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
             return self._redirect("/login")
 
         user = dict(row)
+        site_cfg = get_site_settings(con)
+        if site_cfg.get("maintenance_mode") == "1" and user.get("role") != "owner":
+            self._flash("anon", "warning", "المنصة في وضع الصيانة المؤقت حالياً — يرجى المحاولة لاحقاً.")
+            return self._redirect("/login")
         try:
             user["permissions"] = json.loads(user.get("permissions_json") or "[]")
         except Exception:
@@ -485,9 +518,19 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
         return self._redirect("/login" if pending_2fa else self._home_route_for(user), [("Set-Cookie", cookie_hdr)])
 
     def _post_register(self, con, fields):
+        site_cfg = get_site_settings(con)
+        if site_cfg.get("maintenance_mode") == "1":
+            self._flash("anon", "warning", "المنصة في وضع الصيانة المؤقت حالياً — التسجيل متوقف مؤقتاً.")
+            return self._redirect("/login")
         role = self._get_field(fields, "role")
         if role not in ("student", "parent"):
             self._flash("anon", "danger", "إنشاء الحساب متاح للطلاب وأولياء الأمور فقط.")
+            return self._redirect("/login")
+        if role == "student" and site_cfg.get("allow_student_reg") != "1":
+            self._flash("anon", "warning", "التسجيل الذاتي للطلاب متوقف حالياً من إدارة المنصة.")
+            return self._redirect("/login")
+        if role == "parent" and site_cfg.get("allow_parent_reg") != "1":
+            self._flash("anon", "warning", "التسجيل الذاتي لأولياء الأمور متوقف حالياً من إدارة المنصة.")
             return self._redirect("/login")
         full_name = self._get_field(fields, "full_name")
         email_val = self._get_field(fields, "email").lower()
@@ -1977,6 +2020,188 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
         con.commit()
         self._flash(sess["token"], "success", "تم مسح كافة البيانات التجريبية بنجاح! يمكنك الآن البدء بإضافة بياناتك الحقيقية.")
         return self._redirect("/branches")
+
+    # =========================================================================
+    # Site Admin Control Center (Password-Protected)
+    # =========================================================================
+    def _is_site_admin_unlocked(self, sess, user) -> bool:
+        return bool(sess and user and user.get("role") == "owner" and sess["token"] in SITE_ADMIN_UNLOCKED)
+
+    def _page_site_admin(self, con, sess, user):
+        if user.get("role") != "owner":
+            self._flash(sess["token"], "danger", "لوحة إدارة الموقع متاحة للمسؤول فقط.")
+            return self._redirect(self._home_route_for(user))
+        unlocked = self._is_site_admin_unlocked(sess, user)
+        stats = {}
+        all_users = []
+        if unlocked:
+            stats = {
+                "branches": con.execute("SELECT COUNT(*) FROM branches").fetchone()[0],
+                "groups": con.execute("SELECT COUNT(*) FROM groups").fetchone()[0],
+                "students": con.execute("SELECT COUNT(*) FROM students").fetchone()[0],
+                "teachers": con.execute("SELECT COUNT(*) FROM teachers").fetchone()[0],
+                "rooms": con.execute("SELECT COUNT(*) FROM rooms").fetchone()[0],
+                "schedules": con.execute("SELECT COUNT(*) FROM schedules").fetchone()[0],
+                "lectures": con.execute("SELECT COUNT(*) FROM lectures").fetchone()[0],
+                "exams": con.execute("SELECT COUNT(*) FROM exams").fetchone()[0],
+                "invoices": con.execute("SELECT COUNT(*) FROM invoices").fetchone()[0],
+                "users": con.execute("SELECT COUNT(*) FROM users").fetchone()[0],
+                "logs": con.execute("SELECT COUNT(*) FROM security_logs").fetchone()[0],
+            }
+            all_users = [dict(r) for r in con.execute("SELECT * FROM users ORDER BY id ASC")]
+        self._render(
+            "site_admin.html",
+            sess,
+            user,
+            active_page="site_admin",
+            page_title="إدارة الموقع بالكامل",
+            unlocked=unlocked,
+            stats=stats,
+            all_users=all_users,
+            theme_presets=THEME_PRESETS,
+        )
+
+    def _post_site_admin_unlock(self, con, sess, user, fields):
+        if user.get("role") != "owner":
+            return self._redirect(self._home_route_for(user))
+        pwd = self._get_field(fields, "secret_password")
+        if pwd and secrets.compare_digest(pwd, OVERRIDE_CODE):
+            SITE_ADMIN_UNLOCKED.add(sess["token"])
+            log_security_event(con, user, "site_admin_unlocked", "فتح لوحة إدارة الموقع بالكامل", self._client_ip())
+            con.commit()
+            self._flash(sess["token"], "success", "تم فتح لوحة إدارة الموقع بنجاح.")
+        else:
+            log_security_event(con, user, "site_admin_unlock_failed", "محاولة فتح لوحة إدارة الموقع بكلمة سر خاطئة", self._client_ip(), "warning")
+            con.commit()
+            self._flash(sess["token"], "danger", "كلمة السر السرية غير صحيحة.")
+        return self._redirect("/site-admin")
+
+    def _post_site_admin_lock(self, con, sess, user, fields):
+        SITE_ADMIN_UNLOCKED.discard(sess["token"])
+        self._flash(sess["token"], "info", "تم قفل لوحة إدارة الموقع.")
+        return self._redirect("/site-admin")
+
+    def _post_site_admin_settings(self, con, sess, user, fields):
+        if not self._is_site_admin_unlocked(sess, user):
+            self._flash(sess["token"], "danger", "يرجى فتح لوحة إدارة الموقع بكلمة السر السرية أولاً.")
+            return self._redirect("/site-admin")
+        section = self._get_field(fields, "section")
+        updates = {}
+        if section == "identity":
+            updates = {
+                "site_name": self._get_field(fields, "site_name") or "الأحياء والعلوم المتكاملة",
+                "teacher_name": self._get_field(fields, "teacher_name") or "الأستاذة نجوان",
+                "login_subtitle": self._get_field(fields, "login_subtitle"),
+                "contact_phone": self._get_field(fields, "contact_phone"),
+                "contact_address": self._get_field(fields, "contact_address"),
+                "theme_preset": self._get_field(fields, "theme_preset") if self._get_field(fields, "theme_preset") in THEME_PRESETS else "biology",
+                "logo_icon": self._get_field(fields, "logo_icon") or "fa-dna",
+                "announcement": self._get_field(fields, "announcement"),
+            }
+        elif section == "rules":
+            updates = {
+                "allow_student_reg": "1" if self._get_field(fields, "allow_student_reg") == "1" else "0",
+                "allow_parent_reg": "1" if self._get_field(fields, "allow_parent_reg") == "1" else "0",
+                "require_student_code": "1" if self._get_field(fields, "require_student_code") == "1" else "0",
+                "maintenance_mode": "1" if self._get_field(fields, "maintenance_mode") == "1" else "0",
+                "max_absences": str(max(1, int(self._get_field(fields, "max_absences") or 3))),
+                "currency": self._get_field(fields, "currency") or "ج.م",
+            }
+        if updates:
+            save_site_settings(con, updates)
+            log_security_event(con, user, "site_settings_updated", f"تحديث إعدادات الموقع ({section})", self._client_ip())
+            con.commit()
+            self._flash(sess["token"], "success", "تم حفظ وتطبيق إعدادات الموقع بنجاح.")
+        return self._redirect("/site-admin")
+
+    def _post_site_admin_user_password(self, con, sess, user, fields):
+        if not self._is_site_admin_unlocked(sess, user):
+            self._flash(sess["token"], "danger", "يرجى فتح لوحة إدارة الموقع أولاً.")
+            return self._redirect("/site-admin")
+        uid = int(self._get_field(fields, "user_id") or 0)
+        new_pwd = self._get_field(fields, "new_password")
+        if uid and len(new_pwd) >= 4:
+            con.execute("UPDATE users SET password_hash=? WHERE id=?", (hash_password(new_pwd), uid))
+            log_security_event(con, user, "admin_password_reset", f"تغيير كلمة مرور المستخدم #{uid} من لوحة إدارة الموقع", self._client_ip(), "warning")
+            con.commit()
+            self._flash(sess["token"], "success", "تم تحديث كلمة المرور بنجاح.")
+        else:
+            self._flash(sess["token"], "danger", "كلمة المرور يجب أن تكون 4 أحرف على الأقل.")
+        return self._redirect("/site-admin")
+
+    def _post_site_admin_user_toggle(self, con, sess, user, fields):
+        if not self._is_site_admin_unlocked(sess, user):
+            return self._redirect("/site-admin")
+        uid = int(self._get_field(fields, "user_id") or 0)
+        if uid and uid != user["id"]:
+            row = con.execute("SELECT is_active FROM users WHERE id=?", (uid,)).fetchone()
+            if row:
+                new_state = 0 if row["is_active"] else 1
+                con.execute("UPDATE users SET is_active=? WHERE id=?", (new_state, uid))
+                log_security_event(con, user, "admin_user_toggle", f"تغيير حالة المستخدم #{uid} إلى {'نشط' if new_state else 'موقوف'}", self._client_ip())
+                con.commit()
+                self._flash(sess["token"], "success", "تم تحديث حالة الحساب بنجاح.")
+        return self._redirect("/site-admin")
+
+    def _get_site_admin_backup(self, con, sess, user):
+        if not self._is_site_admin_unlocked(sess, user):
+            self._flash(sess["token"], "danger", "يرجى فتح لوحة إدارة الموقع أولاً.")
+            return self._redirect("/site-admin")
+        tables = [
+            "site_settings", "branches", "teachers", "rooms", "groups", "students",
+            "schedules", "lectures", "attendance", "exams", "exam_groups", "grades",
+            "invoices", "payments", "expenses", "teacher_payouts", "security_logs",
+        ]
+        dump = {"exported_at": datetime.now().isoformat(), "tables": {}}
+        for tbl in tables:
+            dump["tables"][tbl] = [dict(r) for r in con.execute(f"SELECT * FROM {tbl}").fetchall()]
+        payload = json.dumps(dump, ensure_ascii=False, indent=2).encode("utf-8")
+        fname = f"nagwan-site-backup-{date.today().isoformat()}.json"
+        self._send_bytes(
+            payload,
+            status=200,
+            content_type="application/json; charset=utf-8",
+            extra_headers=[("Content-Disposition", f'attachment; filename="{fname}"')],
+        )
+
+    def _post_site_admin_restore(self, con, sess, user, fields, files):
+        if not self._is_site_admin_unlocked(sess, user):
+            return self._redirect("/site-admin")
+        if "backup_file" not in files:
+            self._flash(sess["token"], "danger", "اختر ملف النسخة الاحتياطية JSON.")
+            return self._redirect("/site-admin")
+        _, raw_bytes = files["backup_file"]
+        try:
+            data = json.loads(raw_bytes.decode("utf-8"))
+            tables_map = data.get("tables")
+            if not isinstance(tables_map, dict):
+                raise ValueError("invalid backup")
+            con.execute("PRAGMA foreign_keys = OFF")
+            ordered = [
+                "attendance", "lectures", "grades", "exam_groups", "exams",
+                "payments", "invoices", "expenses", "teacher_payouts",
+                "schedules", "students", "groups", "rooms", "teachers", "branches",
+                "security_logs", "site_settings",
+            ]
+            for tbl in ordered:
+                if tbl in tables_map and isinstance(tables_map[tbl], list):
+                    con.execute(f"DELETE FROM {tbl}")
+                    for row in tables_map[tbl]:
+                        if isinstance(row, dict) and row:
+                            cols = list(row.keys())
+                            qs_str = ",".join("?" for _ in cols)
+                            con.execute(
+                                f"INSERT INTO {tbl} ({','.join(cols)}) VALUES ({qs_str})",
+                                [row[c] for c in cols],
+                            )
+            con.execute("PRAGMA foreign_keys = ON")
+            log_security_event(con, user, "site_backup_restored", "استعادة نسخة احتياطية كاملة من لوحة إدارة الموقع", self._client_ip(), "warning")
+            con.commit()
+            self._flash(sess["token"], "success", "تمت استعادة النسخة الاحتياطية بنجاح.")
+        except Exception:
+            con.rollback()
+            self._flash(sess["token"], "danger", "ملف النسخة الاحتياطية غير صالح أو تالف.")
+        return self._redirect("/site-admin")
 
 
 def main():

@@ -17,9 +17,10 @@
 
 <div id="loginView" class="auth-body d-none">
     <div class="auth-card" style="max-width:480px">
-        <div class="auth-logo"><i class="fas fa-dna"></i></div>
-        <h4 class="text-center fw-bold mb-1" style="color:var(--navy-900)">الأحياء والعلوم المتكاملة</h4>
-        <p class="text-center text-muted small mb-3">منصة الأستاذة نجوان — بوابة الإدارة والمعلمين والطلاب وأولياء الأمور</p>
+        <div class="auth-logo"><i class="fas fa-dna" id="loginBrandIcon"></i></div>
+        <h4 class="text-center fw-bold mb-1" style="color:var(--navy-900)" id="loginBrandTitle">الأحياء والعلوم المتكاملة</h4>
+        <p class="text-center text-muted small mb-3" id="loginBrandSubtitle">منصة الأستاذة نجوان — بوابة الإدارة والمعلمين والطلاب وأولياء الأمور</p>
+        <div id="loginAnnouncement" class="alert alert-info small py-2 rounded-3 mb-3 text-center d-none"></div>
 
         <!-- تبويب تسجيل الدخول / إنشاء حساب للطلاب وأولياء الأمور -->
         <ul class="nav nav-pills nav-fill gap-2 mb-3 p-1 rounded-3" style="background:var(--bg-subtle)">
@@ -97,9 +98,9 @@
 <div id="appShell" class="d-none">
     <aside class="app-sidebar no-print" id="appSidebar" aria-label="القائمة الرئيسية">
         <div class="sidebar-brand">
-            <div class="brand-icon"><i class="fas fa-dna"></i></div>
+            <div class="brand-icon"><i class="fas fa-dna" id="sidebarBrandIcon"></i></div>
             <div class="min-w-0">
-                <h5 class="brand-title">الأحياء والعلوم المتكاملة</h5>
+                <h5 class="brand-title" id="sidebarBrandTitle">الأحياء والعلوم المتكاملة</h5>
                 <span class="brand-sub" id="sidebarUserName">الأستاذة نجوان</span>
             </div>
         </div>
@@ -149,6 +150,10 @@
             </div>
         </header>
 
+        <div id="siteAnnouncementBar" class="alert alert-info d-none align-items-center gap-2 rounded-0 mb-0 py-2 px-4 no-print">
+            <i class="fas fa-bullhorn"></i>
+            <span class="fw-semibold small" id="siteAnnouncementText"></span>
+        </div>
         <main class="app-content anim-fade-up" id="pageContainer"></main>
     </div>
 </div>

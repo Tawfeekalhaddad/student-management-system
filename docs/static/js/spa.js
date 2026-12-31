@@ -276,6 +276,10 @@
                 { id: 2, created_at: '2026-12-29 11:00:00', username: 'sec', event_type: 'attendance_scan', details: 'تسجيل حضور مجموعة أولى ثانوي - علوم متكاملة', severity: 'info' },
                 { id: 3, created_at: '2026-12-29 12:10:00', username: 'admin', event_type: 'payment_recorded', details: 'تحصيل إيصال REC-2026-010 بمبلغ 168.00 ج.م', severity: 'info' },
             ],
+            notifications: [
+                { id: 1, student_id: 1, group_id: 1, target_role: 'all', kind: 'grades', title: 'تم رصد درجة اختبار شهر ديسمبر', body: 'حصل الطالب يوسف محمد علي على 92 / 100 — ممتاز!', is_read: 0, created_at: '2026-12-28 18:00:00' },
+                { id: 2, student_id: null, group_id: null, target_role: 'all', kind: 'announcements', title: 'أهلاً بكم في منصة الأحياء والعلوم المتكاملة', body: 'فعّل الإشعارات لمتابعة الحضور والدرجات ومواعيد الامتحانات فور صدورها.', is_read: 0, created_at: '2026-12-29 10:00:00' },
+            ],
         };
     }
 
@@ -289,6 +293,7 @@
             lectures: [], attendance: [], exams: [], grades: [], invoices: [], payments: [],
             expenses: [], payouts: [],
             users: [owner],
+            notifications: [],
             security_logs: [
                 { id: 1, created_at: new Date().toISOString().replace('T', ' ').slice(0, 19), username: owner.username, event_type: 'system_wipe', details: 'تم مسح وتصفير كافة البيانات التجريبية للبدء ببيانات حقيقية 100%', severity: 'warning' },
             ],
@@ -301,6 +306,7 @@
             if (raw) {
                 const parsed = JSON.parse(raw);
                 parsed.settings = { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) };
+                if (!Array.isArray(parsed.notifications)) parsed.notifications = [];
                 return parsed;
             }
         } catch {}
@@ -308,6 +314,33 @@
         d.settings = { ...DEFAULT_SETTINGS };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(d));
         return d;
+    }
+
+    function formatWhatsAppPhone(raw) {
+        let d = String(raw || '').replace(/\D+/g, '');
+        if (!d) return '';
+        if (d.startsWith('00')) d = d.slice(2);
+        if (d.length === 11 && d.startsWith('01')) d = '2' + d;
+        return d;
+    }
+
+    function openWhatsAppCode(target, phone, code, name, groupName) {
+        const s = getSettings();
+        const num = formatWhatsAppPhone(phone);
+        const msg = target === 'parent'
+            ? `السلام عليكم ولي أمر الطالب/ة ${name} 🌿\nمنصة ${s.site_name} — ${s.teacher_name}\nالمجموعة: ${groupName}\nكود الطالب الخاص بكم: ${code}\nيمكنكم استخدام هذا الكود لإنشاء حساب ولي الأمر ومتابعة الحضور والدرجات والإشعارات.`
+            : `أهلاً بك يا ${name} 🌿\nمنصة ${s.site_name} — ${s.teacher_name}\nالمجموعة: ${groupName}\nكود الطالب الخاص بك: ${code}\nاحتفظ بهذا الكود لتسجيل الدخول ومشاركته مع ولي أمرك لمتابعة الحضور والدرجات.`;
+        window.open(`https://wa.me/${num}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+    }
+
+    function pushNotification({ title, body, kind = 'announcements', student_id = null, group_id = null, target_role = 'all' }) {
+        if (!Array.isArray(DB.notifications)) DB.notifications = [];
+        DB.notifications.unshift({
+            id: nextId(DB.notifications),
+            student_id, group_id, target_role, kind, title, body,
+            is_read: 0,
+            created_at: new Date().toISOString().replace('T', ' ').slice(0, 19),
+        });
     }
 
     function getSettings() {
@@ -817,24 +850,88 @@
         </div>`;
     }
 
+    function renderPortalNotifPanel(mode, studentIds, groupIds) {
+        const u = getAuthUser();
+        const enabled = !!u.notifications_enabled;
+        const prefs = { attendance: true, grades: true, finance: true, announcements: true, ...(u.notification_prefs || {}) };
+        const list = enabled
+            ? (DB.notifications || []).filter((n) => {
+                if (n.target_role !== 'all' && n.target_role !== mode) return false;
+                if (!prefs[n.kind]) return false;
+                if (n.student_id != null && !studentIds.includes(Number(n.student_id))) return false;
+                if (n.student_id == null && n.group_id != null && !groupIds.includes(Number(n.group_id))) return false;
+                return true;
+            }).slice(0, 8)
+            : [];
+        const unread = list.filter((n) => !n.is_read).length;
+        return `
+        <div class="card mb-4 border-success-subtle">
+            <div class="card-header bg-white d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="fas fa-bell ${enabled ? 'text-success' : 'text-muted'} fs-5"></i>
+                    <div>
+                        <div class="fw-bold">مركز الإشعارات والتنبيهات الفورية ${unread ? `<span class="badge bg-danger ms-1">${unread}</span>` : ''}</div>
+                        <small class="text-muted">${enabled ? 'الإشعارات مفعّلة — تصلك تنبيهات الحضور والدرجات والإعلانات تلقائياً.' : 'فعّل الإشعارات الآن لتصلك تنبيهات فورية بكل تحديث.'}</small>
+                    </div>
+                </div>
+                ${unread ? '<button type="button" class="btn btn-sm btn-outline-secondary" id="btnSpaNotifMarkRead"><i class="fas fa-check-double me-1"></i> تحديد الكل كمقروء</button>' : ''}
+            </div>
+            <div class="card-body">
+                <form id="spaPortalNotifForm" class="p-3 rounded-3 mb-3" style="background:var(--bg-subtle)">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-2">
+                        <div class="form-check form-switch m-0">
+                            <input class="form-check-input" type="checkbox" id="spaSwNotifOn" name="notifications_enabled" value="1" ${enabled ? 'checked' : ''}>
+                            <label class="form-check-label fw-bold" for="spaSwNotifOn">تفعيل إشعارات ${mode === 'student' ? 'الطالب' : 'ولي الأمر'} الفورية</label>
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-success fw-bold"><i class="fas fa-bell-concierge me-1"></i> حفظ وتفعيل الإشعارات</button>
+                    </div>
+                    <div class="d-flex flex-wrap gap-3 small">
+                        <label class="form-check-label"><input type="checkbox" class="form-check-input me-1" name="pref_attendance" value="1" ${prefs.attendance ? 'checked' : ''}> الحضور والغياب</label>
+                        <label class="form-check-label"><input type="checkbox" class="form-check-input me-1" name="pref_grades" value="1" ${prefs.grades ? 'checked' : ''}> درجات الامتحانات</label>
+                        <label class="form-check-label"><input type="checkbox" class="form-check-input me-1" name="pref_finance" value="1" ${prefs.finance ? 'checked' : ''}> الفواتير والاشتراكات</label>
+                        <label class="form-check-label"><input type="checkbox" class="form-check-input me-1" name="pref_announcements" value="1" ${prefs.announcements ? 'checked' : ''}> الإعلانات والتنبيهات العامة</label>
+                    </div>
+                </form>
+                ${enabled ? (list.length ? `<div class="list-group list-group-flush">${list.map((n) => `
+                    <div class="list-group-item px-2 py-2 d-flex justify-content-between align-items-start gap-2 ${!n.is_read ? 'bg-success-subtle bg-opacity-25 rounded-2' : ''}">
+                        <div class="d-flex gap-2 align-items-start">
+                            <span class="badge ${n.kind === 'grades' ? 'bg-success' : n.kind === 'attendance' ? 'bg-warning text-dark' : n.kind === 'finance' ? 'bg-primary' : 'bg-info text-dark'} mt-1">
+                                <i class="fas ${n.kind === 'grades' ? 'fa-star' : n.kind === 'attendance' ? 'fa-clipboard-check' : n.kind === 'finance' ? 'fa-coins' : 'fa-bullhorn'}"></i>
+                            </span>
+                            <div>
+                                <div class="fw-bold small">${esc(n.title)} ${!n.is_read ? '<span class="badge bg-danger ms-1" style="font-size:0.65rem">جديد</span>' : ''}</div>
+                                <div class="small text-muted">${esc(n.body)}</div>
+                            </div>
+                        </div>
+                        <small class="text-muted flex-shrink-0" style="font-size:0.72rem">${esc(n.created_at)}</small>
+                    </div>`).join('')}</div>` : '<div class="text-center text-muted small py-2">لا توجد إشعارات جديدة حالياً.</div>')
+                : `<div class="text-center text-muted small py-2">الإشعارات متوقفة حالياً — فعّل المفتاح بالأعلى واضغط «حفظ وتفعيل الإشعارات».</div>`}
+            </div>
+        </div>`;
+    }
+
     function renderStudentPortal() {
         const u = getAuthUser();
         const s = byId(DB.students, u.student_id) || DB.students.find((x) => x.serial_number.toUpperCase() === (u.username || '').toUpperCase());
         if (!s) return `<div class="alert alert-warning">حسابك غير مربوط بملف طالب بعد. تواصل مع السكرتارية لربط الكود الخاص بك.</div>`;
         return `
-        <div class="page-head"><div><h5>أهلاً بك يا ${esc(s.name)} 🌿</h5><small>بوابة الطالب في منصة الأحياء والعلوم المتكاملة — الأستاذة نجوان</small></div></div>
+        <div class="page-head"><div><h5>أهلاً بك يا ${esc(s.name)} 🌿</h5><small>بوابة الطالب في منصة ${esc(getSettings().site_name)} — ${esc(getSettings().teacher_name)}</small></div></div>
+        ${renderPortalNotifPanel('student', [Number(s.id)], s.group_id ? [Number(s.group_id)] : [])}
         ${renderStudentCardDetail(s)}`;
     }
 
     function renderParentPortal() {
         const u = getAuthUser();
         const children = getParentLinkedStudents(u);
+        const sids = children.map((c) => Number(c.id));
+        const gids = Array.from(new Set(children.map((c) => Number(c.group_id)).filter(Boolean)));
         return `
         <div class="page-head">
-            <div><h5>أهلاً بك يا ${esc(u.full_name)}</h5><small>بوابة متابعة ولي الأمر — مربوطة تلقائياً بحضور ودرجات وفواتير الأبناء (${children.length} ابن/ابنة)</small></div>
+            <div><h5>أهلاً بك يا ${esc(u.full_name)}</h5><small>بوابة متابعة ولي الأمر — مربوطة تلقائياً بحضور ودرجات وفواتير وإشعارات الأبناء (${children.length} ابن/ابنة)</small></div>
             <button type="button" class="btn btn-primary btn-sm" id="btnParentLinkChild"><i class="fas fa-link me-1"></i> ربط طالب إضافي بكود</button>
         </div>
-        ${children.length ? children.map((s) => renderStudentCardDetail(s)).join('') : '<div class="alert alert-info">لا يوجد طلاب مربوطون بحسابك بعد — اضغط «ربط طالب إضافي بكود» وأدخل كود الطالب (مثل STU-1001).</div>'}`;
+        ${renderPortalNotifPanel('parent', sids, gids)}
+        ${children.length ? children.map((s) => renderStudentCardDetail(s)).join('') : '<div class="alert alert-info">لا يوجد طلاب مربوطون بحسابك بعد — اضغط «ربط طالب إضافي بكود» وأدخل كود الطالب (مثل G1-001).</div>'}`;
     }
 
     // ==================== CORE MANAGEMENT VIEWS ====================
@@ -1035,7 +1132,8 @@
         const last = state.lastGeneratedCode;
         return `
         <div class="page-head">
-            <div><h5>توليد وإدارة أكواد الطلاب حسب المجموعة</h5><small>اختر المجموعة وسجّل الطالب ليصدر له كود فريد تلقائياً يُستخدم لتسجيل حساب الطالب وولي الأمر</small></div>
+            <div><h5>توليد وإدارة أكواد الطلاب حسب المجموعة</h5><small>اختر المجموعة وسجّل الطالب ليصدر له كود فريد تلقائياً مع إمكانية إرساله فوراً عبر واتساب</small></div>
+            <button type="button" class="btn btn-success btn-sm fw-bold" id="btnOpenSendNotif"><i class="fas fa-bell me-1"></i> إرسال إشعار للطلاب وأولياء الأمور</button>
         </div>
 
         ${!DB.groups.length ? '<div class="alert alert-warning">أضف مجموعة أولاً من قسم «المجموعات» لتتمكن من توليد أكواد الطلاب حسب المجموعة.</div>' : `
@@ -1054,12 +1152,12 @@
                         <input type="text" id="gcName" class="form-control" placeholder="الاسم ثلاثي" required>
                     </div>
                     <div class="col-md-2">
-                        <label class="form-label">هاتف الطالب</label>
+                        <label class="form-label">هاتف الطالب (واتساب)</label>
                         <input type="text" id="gcPhone" class="form-control" placeholder="010...">
                     </div>
                     <div class="col-md-2">
-                        <label class="form-label">هاتف ولي الأمر</label>
-                        <input type="text" id="gcParentPhone" class="form-control" placeholder="010...">
+                        <label class="form-label">هاتف ولي الأمر *</label>
+                        <input type="text" id="gcParentPhone" class="form-control" placeholder="010..." required>
                     </div>
                     <div class="col-md-2">
                         <button type="submit" class="btn btn-primary w-100"><i class="fas fa-key me-1"></i> توليد الكود</button>
@@ -1073,7 +1171,9 @@
                         تم تسجيل الطالب <strong>${esc(last.name)}</strong> في <strong>${esc(last.group_name)}</strong> — الكود الصادر:
                         <span class="badge badge-soft-navy fs-6 mx-1">${esc(last.serial_number)}</span>
                     </div>
-                    <div class="d-flex gap-2">
+                    <div class="d-flex gap-2 flex-wrap">
+                        <button type="button" class="btn btn-sm btn-success fw-bold" data-wa-send="student" data-wa-phone="${esc(last.phone || '')}" data-wa-code="${esc(last.serial_number)}" data-wa-name="${esc(last.name)}" data-wa-group="${esc(last.group_name)}"><i class="fab fa-whatsapp me-1"></i> إرسال للطالب واتساب</button>
+                        ${last.parent_phone ? `<button type="button" class="btn btn-sm btn-outline-success fw-bold" data-wa-send="parent" data-wa-phone="${esc(last.parent_phone)}" data-wa-code="${esc(last.serial_number)}" data-wa-name="${esc(last.name)}" data-wa-group="${esc(last.group_name)}"><i class="fab fa-whatsapp me-1"></i> إرسال لولي الأمر</button>` : ''}
                         <button type="button" class="btn btn-sm btn-primary" data-copy-code="${esc(last.serial_number)}"><i class="fas fa-copy me-1"></i> نسخ الكود</button>
                         <button type="button" class="btn btn-sm btn-outline-dark" data-bc-code="${esc(last.serial_number)}" data-bc-label="${esc(last.name)}" data-bc-sub="${esc(last.group_name)}"><i class="fas fa-barcode me-1"></i> باركود</button>
                     </div>
@@ -1083,24 +1183,30 @@
 
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <span><i class="fas fa-id-badge me-2" style="color:var(--accent-dark)"></i>سجل أكواد الطلاب (${rows.length})</span>
+                <span><i class="fas fa-id-badge me-2" style="color:var(--accent-dark)"></i>سجل أكواد الطلاب وإرسال الكود عبر واتساب (${rows.length})</span>
                 <select id="gcFilterGroup" class="form-select form-select-sm" style="width:auto;min-width:220px">
                     <option value="">كل المجموعات</option>
                     ${DB.groups.map((g) => `<option value="${g.id}" ${String(g.id) === String(state.codesGroupFilter) ? 'selected' : ''}>${esc(g.code_prefix || 'G' + g.id)} — ${esc(g.name)}</option>`).join('')}
                 </select>
             </div>
             <div class="card-body p-0"><div class="table-responsive"><table class="table dt-table">
-                <thead><tr><th>كود الطالب</th><th>اسم الطالب</th><th>المجموعة</th><th>حساب الطالب</th><th>حساب ولي الأمر</th><th>إجراءات</th></tr></thead>
+                <thead><tr><th>كود الطالب</th><th>اسم الطالب وإرسال الكود واتساب</th><th>المجموعة</th><th>حساب الطالب</th><th>حساب ولي الأمر</th><th>إجراءات</th></tr></thead>
                 <tbody>${rows.map((s) => {
                     const grp = byId(DB.groups, s.group_id)?.name || '-';
                     const stuAcc = DB.users.find((u) => u.role === 'student' && Number(u.student_id) === s.id);
                     const parAcc = DB.users.find((u) => u.role === 'parent' && getParentLinkedStudents(u).some((c) => c.id === s.id));
                     return `<tr>
                         <td><span class="badge badge-soft-navy fs-6">${esc(s.serial_number)}</span></td>
-                        <td class="fw-bold">${esc(s.name)}</td>
+                        <td>
+                            <div class="d-flex align-items-center flex-wrap gap-2">
+                                <span class="fw-bold">${esc(s.name)}</span>
+                                <button type="button" class="btn btn-sm btn-success py-0 px-2" data-wa-send="student" data-wa-phone="${esc(s.phone || '')}" data-wa-code="${esc(s.serial_number)}" data-wa-name="${esc(s.name)}" data-wa-group="${esc(grp)}" title="إرسال كود الطالب عبر واتساب"><i class="fab fa-whatsapp me-1"></i> إرسال الكود</button>
+                                ${s.parent_phone ? `<button type="button" class="btn btn-sm btn-outline-success py-0 px-2" data-wa-send="parent" data-wa-phone="${esc(s.parent_phone)}" data-wa-code="${esc(s.serial_number)}" data-wa-name="${esc(s.name)}" data-wa-group="${esc(grp)}" title="إرسال الكود لولي الأمر"><i class="fab fa-whatsapp"></i> ولي الأمر</button>` : ''}
+                            </div>
+                        </td>
                         <td><span class="badge badge-soft-primary">${esc(grp)}</span></td>
-                        <td>${stuAcc ? `<span class="badge badge-soft-success"><i class="fas fa-check me-1"></i>${esc(stuAcc.email)}</span>` : '<span class="badge badge-soft-warning">بانتظار التسجيل</span>'}</td>
-                        <td>${parAcc ? `<span class="badge badge-soft-success"><i class="fas fa-link me-1"></i>${esc(parAcc.full_name)}</span>` : '<span class="badge badge-soft-warning">لم يسجل بعد</span>'}</td>
+                        <td>${stuAcc ? `<span class="badge badge-soft-success"><i class="fas fa-check me-1"></i>${esc(stuAcc.email)}</span>${stuAcc.notifications_enabled ? ' <i class="fas fa-bell text-success" title="إشعارات مفعّلة"></i>' : ''}` : '<span class="badge badge-soft-warning">بانتظار التسجيل</span>'}</td>
+                        <td>${parAcc ? `<span class="badge badge-soft-success"><i class="fas fa-link me-1"></i>${esc(parAcc.full_name)}</span>${parAcc.notifications_enabled ? ' <i class="fas fa-bell text-success" title="إشعارات مفعّلة"></i>' : ''}` : '<span class="badge badge-soft-warning">لم يسجل بعد</span>'}</td>
                         <td><div class="d-flex gap-1">
                             <button type="button" class="btn btn-sm btn-outline-primary" data-copy-code="${esc(s.serial_number)}" title="نسخ الكود"><i class="fas fa-copy me-1"></i> نسخ</button>
                             <button type="button" class="btn btn-sm btn-outline-secondary" data-bc-code="${esc(s.serial_number)}" data-bc-label="${esc(s.name)}" data-bc-sub="${esc(grp)}" title="باركود"><i class="fas fa-barcode"></i></button>
@@ -1443,6 +1549,36 @@
         const c = document.getElementById('pageContainer');
         c.querySelectorAll('[data-bc-code]').forEach((b) => b.addEventListener('click', () => openBarcode(b.dataset.bcCode, b.dataset.bcLabel, b.dataset.bcSub)));
 
+        if (route === 'student_portal' || route === 'parent_portal') {
+            document.getElementById('spaPortalNotifForm')?.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const fd = new FormData(e.target);
+                const u = getAuthUser();
+                const enabled = fd.get('notifications_enabled') === '1';
+                u.notifications_enabled = enabled ? 1 : 0;
+                u.notification_prefs = {
+                    attendance: fd.get('pref_attendance') === '1',
+                    grades: fd.get('pref_grades') === '1',
+                    finance: fd.get('pref_finance') === '1',
+                    announcements: fd.get('pref_announcements') === '1',
+                };
+                if (enabled && 'Notification' in window && Notification.permission === 'default') {
+                    Notification.requestPermission().then((perm) => {
+                        if (perm === 'granted') {
+                            try { new Notification(getSettings().site_name, { body: 'تم تفعيل الإشعارات الفورية بنجاح 🔔' }); } catch {}
+                        }
+                    }).catch(() => {});
+                }
+                saveDB();
+                showToast('success', enabled ? 'تم تفعيل الإشعارات الفورية بنجاح 🔔' : 'تم إيقاف الإشعارات');
+                render();
+            });
+            document.getElementById('btnSpaNotifMarkRead')?.addEventListener('click', () => {
+                (DB.notifications || []).forEach((n) => { n.is_read = 1; });
+                saveDB(); showToast('info', 'تم تحديد جميع الإشعارات كمقروءة'); render();
+            });
+        }
+
         if (route === 'parent_portal') {
             document.getElementById('btnParentLinkChild')?.addEventListener('click', () => {
                 const code = prompt('أدخل كود الطالب المراد ربطه (مثال: STU-1001):');
@@ -1481,10 +1617,33 @@
 
         if (route === 'student_codes') {
             document.getElementById('gcFilterGroup')?.addEventListener('change', (e) => { state.codesGroupFilter = e.target.value; render(); });
+            c.querySelectorAll('[data-wa-send]').forEach((b) => b.addEventListener('click', () => {
+                openWhatsAppCode(b.dataset.waSend, b.dataset.waPhone, b.dataset.waCode, b.dataset.waName, b.dataset.waGroup);
+            }));
             c.querySelectorAll('[data-copy-code]').forEach((b) => b.addEventListener('click', () => {
                 navigator.clipboard?.writeText(b.dataset.copyCode).catch(() => {});
                 showToast('success', 'تم نسخ الكود: ' + b.dataset.copyCode);
             }));
+            document.getElementById('btnOpenSendNotif')?.addEventListener('click', () => {
+                openModal(`
+                    <div class="modal-header"><h5 class="modal-title fw-bold"><i class="fas fa-bell text-success me-1"></i> إرسال إشعار للطلاب وأولياء الأمور</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                    <form id="mSendNotifForm"><div class="modal-body">
+                        <div class="row g-2 mb-3">
+                            <div class="col-6"><label class="form-label fw-bold">الفئة المستهدفة</label><select name="target_role" class="form-select"><option value="all">الطلاب وأولياء الأمور معاً</option><option value="student">الطلاب فقط</option><option value="parent">أولياء الأمور فقط</option></select></div>
+                            <div class="col-6"><label class="form-label fw-bold">المجموعة</label><select name="group_id" class="form-select"><option value="">كل المجموعات</option>${DB.groups.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select></div>
+                        </div>
+                        <div class="mb-3"><label class="form-label fw-bold">عنوان الإشعار *</label><input name="title" class="form-control" placeholder="مثال: موعد الامتحان الأسبوعي" required></div>
+                        <div><label class="form-label fw-bold">نص الإشعار *</label><textarea name="body" class="form-control" rows="3" placeholder="اكتب تفاصيل التنبيه هنا..." required></textarea></div>
+                    </div><div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button><button type="submit" class="btn btn-success fw-bold"><i class="fas fa-paper-plane me-1"></i> إرسال الإشعار الآن</button></div></form>`);
+                document.getElementById('mSendNotifForm').addEventListener('submit', (ev) => {
+                    ev.preventDefault();
+                    const fd = new FormData(ev.target);
+                    const gid = fd.get('group_id') ? Number(fd.get('group_id')) : null;
+                    pushNotification({ title: String(fd.get('title')).trim(), body: String(fd.get('body')).trim(), kind: 'announcements', group_id: gid, target_role: String(fd.get('target_role') || 'all') });
+                    addLog('notification_sent', `إرسال إشعار: ${fd.get('title')}`);
+                    saveDB(); closeModal(); showToast('success', 'تم إرسال الإشعار للطلاب وأولياء الأمور المفعّلين 🔔');
+                });
+            });
             document.getElementById('genCodeForm')?.addEventListener('submit', (e) => {
                 e.preventDefault();
                 const gid = Number(document.getElementById('gcGroup').value);
@@ -1504,7 +1663,7 @@
                     discount_type: 'none', discount_value: 0,
                 };
                 DB.students.unshift(stu);
-                state.lastGeneratedCode = { serial_number: serial, name, group_name: grp?.name || '' };
+                state.lastGeneratedCode = { serial_number: serial, name, phone, parent_phone, group_name: grp?.name || '' };
                 addLog('student_code_generated', `توليد كود طالب جديد ${serial} للطالب «${name}» في مجموعة ${grp?.name || ''}`);
                 saveDB();
                 showToast('success', `تم إصدار الكود التلقائي: ${serial}`);
@@ -1564,14 +1723,18 @@
         if (route === 'grades') {
             document.getElementById('gradeExamSel')?.addEventListener('change', (e) => { state.gradeExamId = Number(e.target.value); render(); });
             document.getElementById('btnSaveAllGrades')?.addEventListener('click', () => {
+                const examObj = byId(DB.exams, state.gradeExamId);
                 c.querySelectorAll('.spa-grade-inp').forEach((inp) => {
                     if (inp.value === '') return;
                     const sid = Number(inp.dataset.sid), val = Number(inp.value);
                     const ex = DB.grades.find((g) => g.exam_id === state.gradeExamId && g.student_id === sid);
                     if (ex) ex.grade = val;
                     else DB.grades.push({ id: nextId(DB.grades), exam_id: state.gradeExamId, student_id: sid, grade: val });
+                    if (examObj) {
+                        pushNotification({ title: `تم رصد درجة: ${examObj.name}`, body: `الدرجة المسجّلة: ${val} / ${examObj.max_grade}`, kind: 'grades', student_id: sid, target_role: 'all' });
+                    }
                 });
-                saveDB(); showToast('success', 'تم حفظ الدرجات ومزامنتها مع بوابة الطالب وولي الأمر'); render();
+                saveDB(); showToast('success', 'تم حفظ الدرجات وإرسال الإشعارات لبوابة الطالب وولي الأمر 🔔'); render();
             });
         }
 
@@ -1754,7 +1917,13 @@
         const ex = DB.attendance.find((a) => a.lecture_id === state.attLectureId && a.student_id === sid);
         if (ex) ex.status = status;
         else DB.attendance.push({ lecture_id: state.attLectureId, student_id: sid, status });
-        saveDB(); showToast('success', 'تم تسجيل الحضور ومزامنته مع بوابة ولي الأمر'); render();
+        const lecObj = byId(DB.lectures, state.attLectureId);
+        const stuObj = byId(DB.students, sid);
+        const stAr = { present: 'حاضر ✓', absent: 'غائب ✗', excused: 'غياب بعذر', compensatory: 'حضور تعويضي' }[status] || status;
+        if (lecObj && stuObj) {
+            pushNotification({ title: `تحديث الحضور: ${stAr}`, body: `الطالب/ة ${stuObj.name} — ${lecObj.title}`, kind: 'attendance', student_id: sid, group_id: lecObj.group_id, target_role: 'all' });
+        }
+        saveDB(); showToast('success', 'تم تسجيل الحضور وإرسال الإشعار لبوابة الطالب وولي الأمر 🔔'); render();
     }
 
     // ==================== MODALS ====================

@@ -3,9 +3,12 @@
 <div class="page-head">
     <div>
         <h5><i class="fas fa-id-badge text-success me-1"></i> إصدار وإدارة أكواد الطلاب حسب المجموعة</h5>
-        <small>اختر المجموعة المسجّلة لإصدار كود تلقائي فريد للطالب يُستخدم إجبارياً عند إنشاء حساب الطالب وحساب ولي الأمر</small>
+        <small>اختر المجموعة وسجّل الطالب لإصدار كود تلقائي فريد وإرساله مباشرة عبر واتساب للطالب أو ولي الأمر</small>
     </div>
-    <div class="d-flex gap-2">
+    <div class="d-flex gap-2 flex-wrap">
+        <button type="button" class="btn btn-success btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#sendNotifModal">
+            <i class="fas fa-bell me-1"></i> إرسال إشعار للطلاب وأولياء الأمور
+        </button>
         <a href="/groups" class="btn btn-outline-primary btn-sm"><i class="fas fa-users me-1"></i> إدارة المجموعات</a>
     </div>
 </div>
@@ -17,8 +20,26 @@
         تم تسجيل الطالب <strong>{{ new_name }}</strong> وإصدار الكود التلقائي:
         <span class="badge bg-success fs-6 px-3 py-2 ms-1" id="justGeneratedCode">{{ new_code }}</span>
     </div>
-    <div class="d-flex gap-2">
-        <button type="button" class="btn btn-sm btn-success" data-copy-code="{{ new_code }}">
+    <div class="d-flex gap-2 flex-wrap">
+        <button type="button" class="btn btn-sm btn-success fw-bold"
+                data-wa-send="student"
+                data-wa-phone="{{ new_phone }}"
+                data-wa-code="{{ new_code }}"
+                data-wa-name="{{ new_name }}"
+                data-wa-group="{{ new_group }}">
+            <i class="fab fa-whatsapp me-1"></i> إرسال الكود للطالب واتساب
+        </button>
+        {% if new_parent_phone %}
+        <button type="button" class="btn btn-sm btn-outline-success fw-bold"
+                data-wa-send="parent"
+                data-wa-phone="{{ new_parent_phone }}"
+                data-wa-code="{{ new_code }}"
+                data-wa-name="{{ new_name }}"
+                data-wa-group="{{ new_group }}">
+            <i class="fab fa-whatsapp me-1"></i> إرسال لولي الأمر
+        </button>
+        {% endif %}
+        <button type="button" class="btn btn-sm btn-outline-primary" data-copy-code="{{ new_code }}">
             <i class="fas fa-copy me-1"></i> نسخ الكود
         </button>
         <button type="button" class="btn btn-sm btn-outline-dark" data-barcode-code="{{ new_code }}" data-barcode-label="{{ new_name }}" data-barcode-sub="{{ new_group }}">
@@ -53,12 +74,12 @@
                 <input type="text" name="name" class="form-control" placeholder="أدخل اسم الطالب" required>
             </div>
             <div class="col-md-2">
-                <label class="form-label">هاتف الطالب</label>
+                <label class="form-label fw-bold">هاتف الطالب (واتساب)</label>
                 <input type="text" name="phone" class="form-control" placeholder="010...">
             </div>
             <div class="col-md-2">
-                <label class="form-label">هاتف ولي الأمر</label>
-                <input type="text" name="parent_phone" class="form-control" placeholder="010...">
+                <label class="form-label fw-bold">هاتف ولي الأمر *</label>
+                <input type="text" name="parent_phone" class="form-control" placeholder="010..." required>
             </div>
             <div class="col-md-1 d-grid">
                 <button type="submit" class="btn btn-primary fw-bold"><i class="fas fa-bolt"></i> إصدار</button>
@@ -75,7 +96,7 @@
 
 <div class="card">
     <div class="card-header bg-white d-flex flex-wrap align-items-center justify-content-between gap-2">
-        <span class="fw-bold"><i class="fas fa-list-check text-success me-1"></i> سجل أكواد الطلاب وحالة تفعيل الحسابات ({{ students|length }})</span>
+        <span class="fw-bold"><i class="fas fa-list-check text-success me-1"></i> سجل أكواد الطلاب وإرسال الكود عبر واتساب ({{ students|length }})</span>
         <form method="GET" action="/student-codes" class="d-flex gap-2">
             <select name="group_id" class="form-select form-select-sm" data-auto-submit="true">
                 <option value="">كل المجموعات</option>
@@ -93,7 +114,7 @@
                 <thead>
                     <tr>
                         <th>كود الطالب</th>
-                        <th>اسم الطالب</th>
+                        <th>اسم الطالب وإرسال الكود واتساب</th>
                         <th>المجموعة</th>
                         <th>هاتف ولي الأمر</th>
                         <th>حساب الطالب</th>
@@ -105,7 +126,31 @@
                     {% for s in students %}
                     <tr>
                         <td><code class="fw-bold fs-6 text-success">{{ s.serial_number }}</code></td>
-                        <td class="fw-bold">{{ s.name }}</td>
+                        <td>
+                            <div class="d-flex align-items-center flex-wrap gap-2">
+                                <span class="fw-bold">{{ s.name }}</span>
+                                <button type="button" class="btn btn-sm btn-success py-0 px-2"
+                                        data-wa-send="student"
+                                        data-wa-phone="{{ s.phone or '' }}"
+                                        data-wa-code="{{ s.serial_number }}"
+                                        data-wa-name="{{ s.name }}"
+                                        data-wa-group="{{ s.group_name or '' }}"
+                                        title="إرسال كود الطالب عبر واتساب">
+                                    <i class="fab fa-whatsapp me-1"></i> إرسال الكود
+                                </button>
+                                {% if s.parent_phone %}
+                                <button type="button" class="btn btn-sm btn-outline-success py-0 px-2"
+                                        data-wa-send="parent"
+                                        data-wa-phone="{{ s.parent_phone }}"
+                                        data-wa-code="{{ s.serial_number }}"
+                                        data-wa-name="{{ s.name }}"
+                                        data-wa-group="{{ s.group_name or '' }}"
+                                        title="إرسال كود الطالب لولي الأمر عبر واتساب">
+                                    <i class="fab fa-whatsapp"></i> ولي الأمر
+                                </button>
+                                {% endif %}
+                            </div>
+                        </td>
                         <td>
                             <span class="badge bg-success-subtle text-success border border-success-subtle me-1">{{ s.group_prefix or '-' }}</span>
                             {{ s.group_name or 'غير محدد' }}
@@ -114,6 +159,7 @@
                         <td>
                             {% if s.student_account_active %}
                             <span class="badge bg-success"><i class="fas fa-check me-1"></i> مفعّل</span>
+                            {% if s.student_notif_on %}<span class="badge bg-info-subtle text-dark ms-1" title="إشعارات الطالب مفعّلة"><i class="fas fa-bell text-success"></i></span>{% endif %}
                             {% else %}
                             <span class="badge bg-secondary-subtle text-secondary">بانتظار التسجيل</span>
                             {% endif %}
@@ -121,6 +167,7 @@
                         <td>
                             {% if s.parent_account_linked %}
                             <span class="badge bg-primary"><i class="fas fa-link me-1"></i> مربوط</span>
+                            {% if s.parent_notif_on %}<span class="badge bg-info-subtle text-dark ms-1" title="إشعارات ولي الأمر مفعّلة"><i class="fas fa-bell text-success"></i></span>{% endif %}
                             {% else %}
                             <span class="badge bg-warning-subtle text-dark">لم يسجل بعد</span>
                             {% endif %}
@@ -142,11 +189,83 @@
         </div>
     </div>
 </div>
+
+<!-- مودال إرسال إشعار للطلاب وأولياء الأمور -->
+<div class="modal fade" id="sendNotifModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold"><i class="fas fa-bell text-success me-1"></i> إرسال إشعار للطلاب وأولياء الأمور</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="/notifications/send">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <div class="modal-body">
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label fw-bold">الفئة المستهدفة</label>
+                            <select name="target_role" class="form-select">
+                                <option value="all">الطلاب وأولياء الأمور معاً</option>
+                                <option value="student">الطلاب فقط</option>
+                                <option value="parent">أولياء الأمور فقط</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-bold">المجموعة</label>
+                            <select name="group_id" class="form-select">
+                                <option value="">كل المجموعات</option>
+                                {% for g in groups %}
+                                <option value="{{ g.id }}">{{ g.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">عنوان الإشعار *</label>
+                        <input type="text" name="title" class="form-control" placeholder="مثال: موعد الامتحان الأسبوعي" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label fw-bold">نص الإشعار *</label>
+                        <textarea name="body" class="form-control" rows="3" placeholder="اكتب تفاصيل التنبيه هنا..." required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-success fw-bold"><i class="fas fa-paper-plane me-1"></i> إرسال الإشعار الآن</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
+function formatWhatsAppPhone(raw) {
+    var d = String(raw || '').replace(/\D+/g, '');
+    if (!d) return '';
+    if (d.startsWith('00')) d = d.slice(2);
+    if (d.length === 11 && d.startsWith('01')) d = '2' + d;
+    return d;
+}
+
 document.addEventListener('click', function (e) {
+    var waBtn = e.target.closest('[data-wa-send]');
+    if (waBtn) {
+        var target = waBtn.getAttribute('data-wa-send') || 'student';
+        var phone = formatWhatsAppPhone(waBtn.getAttribute('data-wa-phone'));
+        var code = waBtn.getAttribute('data-wa-code') || '';
+        var name = waBtn.getAttribute('data-wa-name') || '';
+        var group = waBtn.getAttribute('data-wa-group') || '';
+        var siteName = {{ site.site_name|tojson_ar }};
+        var teacherName = {{ site.teacher_name|tojson_ar }};
+        var msg = target === 'parent'
+            ? ('السلام عليكم ولي أمر الطالب/ة ' + name + ' 🌿\nمنصة ' + siteName + ' — ' + teacherName + '\nالمجموعة: ' + group + '\nكود الطالب الخاص بكم: ' + code + '\nيمكنكم استخدام هذا الكود لإنشاء حساب ولي الأمر ومتابعة الحضور والدرجات والإشعارات.')
+            : ('أهلاً بك يا ' + name + ' 🌿\nمنصة ' + siteName + ' — ' + teacherName + '\nالمجموعة: ' + group + '\nكود الطالب الخاص بك: ' + code + '\nاحتفظ بهذا الكود لتسجيل الدخول ومشاركته مع ولي أمرك لمتابعة الحضور والدرجات.');
+        var url = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(msg);
+        window.open(url, '_blank', 'noopener,noreferrer');
+        return;
+    }
     var btn = e.target.closest('[data-copy-code]');
     if (!btn) return;
     var code = btn.getAttribute('data-copy-code') || '';

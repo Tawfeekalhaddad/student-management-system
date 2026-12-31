@@ -3,13 +3,96 @@
 <div class="page-head">
     <div>
         <h5>{{ 'بوابة الطالب — ' + user.full_name if mode == 'student' else 'بوابة متابعة ولي الأمر — ' + user.full_name }}</h5>
-        <small>{{ 'متابعة فورية للحضور والدرجات والجدول والفواتير' if mode == 'student' else 'مربوطة تلقائياً بحضور ودرجات وفواتير الأبناء (' + (cards|length|string) + ' طالب)' }}</small>
+        <small>{{ 'متابعة فورية للحضور والدرجات والجدول والفواتير والإشعارات' if mode == 'student' else 'مربوطة تلقائياً بحضور ودرجات وفواتير وإشعارات الأبناء (' + (cards|length|string) + ' طالب)' }}</small>
     </div>
-    {% if mode == 'parent' %}
-    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#linkChildModal">
-        <i class="fas fa-link me-1"></i> ربط طالب إضافي بكود
-    </button>
-    {% endif %}
+    <div class="d-flex gap-2 flex-wrap">
+        <button type="button" class="btn btn-sm {{ 'btn-success' if notif_enabled else 'btn-outline-success' }} fw-bold" data-bs-toggle="collapse" data-bs-target="#notifCenterCollapse">
+            <i class="fas fa-bell me-1"></i>
+            {{ 'الإشعارات مفعّلة' if notif_enabled else 'تفعيل الإشعارات' }}
+            {% if unread_count > 0 %}<span class="badge bg-danger ms-1">{{ unread_count }}</span>{% endif %}
+        </button>
+        {% if mode == 'parent' %}
+        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#linkChildModal">
+            <i class="fas fa-link me-1"></i> ربط طالب إضافي بكود
+        </button>
+        {% endif %}
+    </div>
+</div>
+
+<!-- مركز وتفعيل الإشعارات للطالب وولي الأمر -->
+<div class="card mb-4 border-success-subtle">
+    <div class="card-header bg-white d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <i class="fas fa-bell {{ 'text-success' if notif_enabled else 'text-muted' }} fs-5"></i>
+            <div>
+                <div class="fw-bold">مركز الإشعارات والتنبيهات الفورية</div>
+                <small class="text-muted">
+                    {% if notif_enabled %}
+                    الإشعارات مفعّلة — تصلك تنبيهات الحضور والغياب والدرجات والإعلانات تلقائياً.
+                    {% else %}
+                    فعّل الإشعارات الآن لتصلك تنبيهات فورية عند تسجيل الحضور أو رصد الدرجات أو صدور إعلان جديد.
+                    {% endif %}
+                </small>
+            </div>
+        </div>
+        <div class="d-flex gap-2 align-items-center">
+            {% if unread_count > 0 %}
+            <form method="POST" action="/portal/notifications/read" class="d-inline">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <input type="hidden" name="next" value="{{ '/portal/student' if mode == 'student' else '/portal/parent' }}">
+                <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="fas fa-check-double me-1"></i> تحديد الكل كمقروء</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+    <div class="collapse show" id="notifCenterCollapse">
+        <div class="card-body">
+            <form method="POST" action="/portal/notifications/prefs" id="portalNotifForm" class="p-3 rounded-3 mb-3" style="background:var(--bg-subtle)">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <input type="hidden" name="next" value="{{ '/portal/student' if mode == 'student' else '/portal/parent' }}">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-2">
+                    <div class="form-check form-switch m-0">
+                        <input class="form-check-input" type="checkbox" id="swEnableNotif" name="notifications_enabled" value="1" {{ 'checked' if notif_enabled else '' }}>
+                        <label class="form-check-label fw-bold" for="swEnableNotif">تفعيل إشعارات {{ 'الطالب' if mode == 'student' else 'ولي الأمر' }} الفورية</label>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-success fw-bold" id="btnSaveNotifPrefs">
+                        <i class="fas fa-bell-concierge me-1"></i> حفظ وتفعيل الإشعارات
+                    </button>
+                </div>
+                <div class="d-flex flex-wrap gap-3 small">
+                    <label class="form-check-label"><input type="checkbox" class="form-check-input me-1" name="pref_attendance" value="1" {{ 'checked' if notif_prefs.attendance else '' }}> الحضور والغياب</label>
+                    <label class="form-check-label"><input type="checkbox" class="form-check-input me-1" name="pref_grades" value="1" {{ 'checked' if notif_prefs.grades else '' }}> درجات الامتحانات</label>
+                    <label class="form-check-label"><input type="checkbox" class="form-check-input me-1" name="pref_finance" value="1" {{ 'checked' if notif_prefs.finance else '' }}> الفواتير والاشتراكات</label>
+                    <label class="form-check-label"><input type="checkbox" class="form-check-input me-1" name="pref_announcements" value="1" {{ 'checked' if notif_prefs.announcements else '' }}> الإعلانات والتنبيهات العامة</label>
+                </div>
+            </form>
+
+            {% if notif_enabled %}
+                {% if notifications %}
+                <div class="list-group list-group-flush">
+                    {% for n in notifications[:8] %}
+                    <div class="list-group-item px-2 py-2 d-flex justify-content-between align-items-start gap-2 {{ 'bg-success-subtle bg-opacity-25 rounded-2' if not n.is_read else '' }}">
+                        <div class="d-flex gap-2 align-items-start">
+                            <span class="badge {{ 'bg-success' if n.kind == 'grades' else ('bg-warning text-dark' if n.kind == 'attendance' else ('bg-primary' if n.kind == 'finance' else 'bg-info text-dark')) }} mt-1">
+                                <i class="fas {{ 'fa-star' if n.kind == 'grades' else ('fa-clipboard-check' if n.kind == 'attendance' else ('fa-coins' if n.kind == 'finance' else 'fa-bullhorn')) }}"></i>
+                            </span>
+                            <div>
+                                <div class="fw-bold small">{{ n.title }} {% if not n.is_read %}<span class="badge bg-danger ms-1" style="font-size:0.65rem">جديد</span>{% endif %}</div>
+                                <div class="small text-muted">{{ n.body }}</div>
+                            </div>
+                        </div>
+                        <small class="text-muted flex-shrink-0" style="font-size:0.72rem">{{ n.created_at }}</small>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center text-muted small py-2">لا توجد إشعارات جديدة حالياً — ستظهر هنا فور صدور أي تحديث.</div>
+                {% endif %}
+            {% else %}
+                <div class="text-center text-muted small py-2">الإشعارات متوقفة حالياً — اضغط «تفعيل إشعارات {{ 'الطالب' if mode == 'student' else 'ولي الأمر' }} الفورية» ثم «حفظ وتفعيل الإشعارات» لاستلام كل التنبيهات.</div>
+            {% endif %}
+        </div>
+    </div>
 </div>
 
 {% for c in cards %}
@@ -108,7 +191,7 @@
                 <input type="hidden" name="_csrf" value="{{ csrf_token }}">
                 <div class="modal-body">
                     <label class="form-label">كود الطالب *</label>
-                    <input type="text" name="student_code" class="form-control" placeholder="مثال: STU-1001" required>
+                    <input type="text" name="student_code" class="form-control" placeholder="مثال: G1-001" required>
                 </div>
                 <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button><button type="submit" class="btn btn-primary">ربط</button></div>
             </form>
@@ -116,4 +199,19 @@
     </div>
 </div>
 {% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('portalNotifForm')?.addEventListener('submit', function () {
+    var sw = document.getElementById('swEnableNotif');
+    if (sw && sw.checked && 'Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission().then(function (perm) {
+            if (perm === 'granted') {
+                try { new Notification('{{ site.site_name }}', { body: 'تم تفعيل الإشعارات الفورية بنجاح 🔔' }); } catch (e) {}
+            }
+        }).catch(function () {});
+    }
+});
+</script>
 {% endblock %}

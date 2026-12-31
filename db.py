@@ -225,6 +225,8 @@ def init_db():
             totp_enabled INTEGER DEFAULT 0,
             recovery_codes_json TEXT DEFAULT '[]',
             twofa_dismissed INTEGER DEFAULT 0,
+            notifications_enabled INTEGER DEFAULT 0,
+            notification_prefs_json TEXT DEFAULT '{"attendance":1,"grades":1,"finance":1,"announcements":1}',
             created_at TEXT DEFAULT CURRENT_TIMESTAMP
         );
 
@@ -252,13 +254,30 @@ def init_db():
             key TEXT PRIMARY KEY,
             value TEXT DEFAULT ''
         );
+
+        CREATE TABLE IF NOT EXISTS notifications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            student_id INTEGER REFERENCES students(id) ON DELETE CASCADE,
+            group_id INTEGER REFERENCES groups(id) ON DELETE CASCADE,
+            target_role TEXT DEFAULT 'all',
+            kind TEXT DEFAULT 'announcements',
+            title TEXT NOT NULL,
+            body TEXT DEFAULT '',
+            is_read INTEGER DEFAULT 0,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
         """
     )
 
-    # Migration guard for existing DBs missing code_prefix
+    # Migration guards for existing DBs
     cols = {r[1] for r in cur.execute("PRAGMA table_info(groups)").fetchall()}
     if "code_prefix" not in cols:
         cur.execute("ALTER TABLE groups ADD COLUMN code_prefix TEXT DEFAULT ''")
+    ucols = {r[1] for r in cur.execute("PRAGMA table_info(users)").fetchall()}
+    if "notifications_enabled" not in ucols:
+        cur.execute("ALTER TABLE users ADD COLUMN notifications_enabled INTEGER DEFAULT 0")
+    if "notification_prefs_json" not in ucols:
+        cur.execute("ALTER TABLE users ADD COLUMN notification_prefs_json TEXT DEFAULT '{\"attendance\":1,\"grades\":1,\"finance\":1,\"announcements\":1}'")
 
     ensure_default_settings(con)
 
@@ -564,7 +583,14 @@ def seed_demo_data(con: sqlite3.Connection):
         ],
     )
 
-    # 13. سجل الحماية
+    # 13. سجل الحماية وإشعارات ترحيبية
+    cur.executemany(
+        "INSERT INTO notifications (student_id, group_id, target_role, kind, title, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [
+            (1, 1, "all", "grades", "تم رصد درجة اختبار شهر ديسمبر", "حصل الطالب يوسف محمد علي على 92 / 100 — ممتاز!", "2026-12-28 18:00:00"),
+            (None, None, "all", "announcements", "أهلاً بكم في منصة الأحياء والعلوم المتكاملة", "فعّل الإشعارات لمتابعة الحضور والدرجات ومواعيد الامتحانات فور صدورها.", "2026-12-29 10:00:00"),
+        ],
+    )
     cur.executemany(
         "INSERT INTO security_logs (user_id, username, event_type, details, ip_address, severity, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
         [
@@ -599,6 +625,21 @@ def generate_group_student_code(con: sqlite3.Connection, group_id: int | None) -
         seq += 1
         candidate = f"{prefix}-{seq:03d}"
     return candidate
+
+
+def create_notification(
+    con: sqlite3.Connection,
+    title: str,
+    body: str,
+    kind: str = "announcements",
+    student_id: int | None = None,
+    group_id: int | None = None,
+    target_role: str = "all",
+):
+    con.execute(
+        "INSERT INTO notifications (student_id, group_id, target_role, kind, title, body, is_read, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)",
+        (student_id, group_id, target_role, kind, title, body, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+    )
 
 
 def log_security_event(con: sqlite3.Connection, user: dict | None, event_type: str, details: str, ip: str = "127.0.0.1", severity: str = "info"):

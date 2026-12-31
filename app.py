@@ -23,6 +23,7 @@ from db import (
     DAYS_AR,
     LOGIN_BG_STYLES,
     THEME_PRESETS,
+    create_notification,
     generate_group_student_code,
     get_db,
     get_site_settings,
@@ -466,6 +467,9 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
                 "/security/2fa/dismiss": self._post_2fa_dismiss,
                 "/system/wipe-data": self._post_wipe_data,
                 "/portal/parent/link": self._post_parent_link,
+                "/portal/notifications/prefs": self._post_portal_notif_prefs,
+                "/portal/notifications/read": self._post_portal_notif_read,
+                "/notifications/send": self._post_notifications_send,
                 "/site-admin/unlock": self._post_site_admin_unlock,
                 "/site-admin/lock": self._post_site_admin_lock,
                 "/site-admin/settings": self._post_site_admin_settings,
@@ -634,16 +638,56 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
         schedules = [dict(r) for r in con.execute("SELECT * FROM schedules WHERE group_id=? ORDER BY day_of_week, start_time", (s["group_id"],))] if s.get("group_id") else []
         return {"student": s, "attendance": att_rows, "att_counts": counts, "grades": grades, "invoices": invoices, "outstanding": round(outstanding, 2), "schedules": schedules}
 
+    def _load_portal_notifications(self, con, user: dict, mode: str, student_ids: list[int], group_ids: list[int]):
+        notif_enabled = bool(user.get("notifications_enabled"))
+        default_prefs = {"attendance": 1, "grades": 1, "finance": 1, "announcements": 1}
+        try:
+            prefs = {**default_prefs, **(json.loads(user.get("notification_prefs_json") or "{}"))}
+        except Exception:
+            prefs = default_prefs
+        enabled_kinds = [k for k, v in prefs.items() if v]
+        if not notif_enabled or not enabled_kinds:
+            return notif_enabled, prefs, [], 0
+        rows = [
+            dict(r)
+            for r in con.execute(
+                "SELECT * FROM notifications WHERE target_role IN ('all', ?) ORDER BY id DESC LIMIT 40",
+                (mode,),
+            )
+        ]
+        filtered = []
+        for n in rows:
+            if n.get("kind") not in enabled_kinds:
+                continue
+            sid = n.get("student_id")
+            gid = n.get("group_id")
+            if sid is not None and int(sid) not in student_ids:
+                continue
+            if sid is None and gid is not None and int(gid) not in group_ids:
+                continue
+            filtered.append(n)
+        unread = sum(1 for n in filtered if not n.get("is_read"))
+        return notif_enabled, prefs, filtered, unread
+
     def _page_portal(self, con, sess, user, mode: str):
         cards = []
+        student_ids = []
+        group_ids = []
         if mode == "student":
             row = con.execute(
                 "SELECT s.*, g.name AS group_name, b.name AS branch_name FROM students s LEFT JOIN groups g ON g.id=s.group_id LEFT JOIN branches b ON b.id=s.branch_id WHERE s.id=? OR upper(s.serial_number)=upper(?)",
                 (user.get("student_id") or -1, user.get("username") or ""),
             ).fetchone()
             if row:
+                student_ids.append(row["id"])
+                if row["group_id"]:
+                    group_ids.append(row["group_id"])
                 cards.append(self._build_portal_card(con, row))
-            return self._render("portal.html", sess, user, active_page="student_portal", page_title="بوابة الطالب", mode="student", cards=cards)
+            notif_enabled, notif_prefs, notifications, unread_count = self._load_portal_notifications(con, user, "student", student_ids, group_ids)
+            return self._render(
+                "portal.html", sess, user, active_page="student_portal", page_title="بوابة الطالب", mode="student",
+                cards=cards, notif_enabled=notif_enabled, notif_prefs=notif_prefs, notifications=notifications, unread_count=unread_count,
+            )
 
         linked = set()
         try:
@@ -660,8 +704,57 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
                 (sid,),
             ).fetchone()
             if row:
+                student_ids.append(row["id"])
+                if row["group_id"]:
+                    group_ids.append(row["group_id"])
                 cards.append(self._build_portal_card(con, row))
-        return self._render("portal.html", sess, user, active_page="parent_portal", page_title="بوابة ولي الأمر", mode="parent", cards=cards)
+        notif_enabled, notif_prefs, notifications, unread_count = self._load_portal_notifications(con, user, "parent", student_ids, group_ids)
+        return self._render(
+            "portal.html", sess, user, active_page="parent_portal", page_title="بوابة ولي الأمر", mode="parent",
+            cards=cards, notif_enabled=notif_enabled, notif_prefs=notif_prefs, notifications=notifications, unread_count=unread_count,
+        )
+
+    def _post_portal_notif_prefs(self, con, sess, user, fields):
+        enabled = 1 if self._get_field(fields, "notifications_enabled") == "1" else 0
+        prefs = {
+            "attendance": 1 if self._get_field(fields, "pref_attendance") == "1" else 0,
+            "grades": 1 if self._get_field(fields, "pref_grades") == "1" else 0,
+            "finance": 1 if self._get_field(fields, "pref_finance") == "1" else 0,
+            "announcements": 1 if self._get_field(fields, "pref_announcements") == "1" else 0,
+        }
+        con.execute(
+            "UPDATE users SET notifications_enabled=?, notification_prefs_json=? WHERE id=?",
+            (enabled, json.dumps(prefs), user["id"]),
+        )
+        con.commit()
+        self._flash(sess["token"], "success", "تم تفعيل الإشعارات الفورية وحفظ تفضيلاتك بنجاح 🔔" if enabled else "تم إيقاف الإشعارات.")
+        nxt = self._get_field(fields, "next") or self._home_route_for(user)
+        return self._redirect(nxt)
+
+    def _post_portal_notif_read(self, con, sess, user, fields):
+        con.execute("UPDATE notifications SET is_read=1 WHERE is_read=0")
+        con.commit()
+        self._flash(sess["token"], "info", "تم تحديد جميع الإشعارات كمقروءة.")
+        nxt = self._get_field(fields, "next") or self._home_route_for(user)
+        return self._redirect(nxt)
+
+    def _post_notifications_send(self, con, sess, user, fields):
+        if not (user_has_perm(user, "student_codes.view") or user_has_perm(user, "students.view")):
+            self._flash(sess["token"], "danger", "ليس لديك صلاحية إرسال إشعارات.")
+            return self._redirect(self._home_route_for(user))
+        title = self._get_field(fields, "title")
+        body = self._get_field(fields, "body")
+        target_role = self._get_field(fields, "target_role", "all")
+        if target_role not in ("all", "student", "parent"):
+            target_role = "all"
+        gid_raw = self._get_field(fields, "group_id")
+        gid = int(gid_raw) if gid_raw and gid_raw.isdigit() else None
+        if title and body:
+            create_notification(con, title, body, kind="announcements", student_id=None, group_id=gid, target_role=target_role)
+            log_security_event(con, user, "notification_sent", f"إرسال إشعار ({target_role}): {title}", self._client_ip())
+            con.commit()
+            self._flash(sess["token"], "success", f"تم إرسال الإشعار «{title}» لجميع الطلاب وأولياء الأمور المفعّلين للإشعارات 🔔")
+        return self._redirect("/student-codes")
 
     def _post_parent_link(self, con, sess, user, fields):
         code = self._get_field(fields, "student_code").upper()
@@ -841,24 +934,31 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
             params.append(int(group_filter))
         sql += " ORDER BY s.id DESC"
         students = [dict(r) for r in con.execute(sql, params)]
-        active_stu_ids = {
-            r["student_id"]
-            for r in con.execute("SELECT student_id FROM users WHERE role='student' AND student_id IS NOT NULL")
-        }
-        active_stu_usernames = {
-            (r["username"] or "").upper()
-            for r in con.execute("SELECT username FROM users WHERE role='student'")
-        }
+        active_stu_ids = set()
+        active_stu_usernames = set()
+        stu_notif_ids = set()
+        for r in con.execute("SELECT student_id, username, notifications_enabled FROM users WHERE role='student'"):
+            if r["student_id"]:
+                active_stu_ids.add(r["student_id"])
+                if r["notifications_enabled"]:
+                    stu_notif_ids.add(r["student_id"])
+            if r["username"]:
+                active_stu_usernames.add(r["username"].upper())
         linked_parent_ids = set()
-        for r in con.execute("SELECT linked_student_ids_json FROM users WHERE role='parent'"):
+        parent_notif_ids = set()
+        for r in con.execute("SELECT linked_student_ids_json, notifications_enabled FROM users WHERE role='parent'"):
             try:
                 for sid in json.loads(r["linked_student_ids_json"] or "[]"):
                     linked_parent_ids.add(int(sid))
+                    if r["notifications_enabled"]:
+                        parent_notif_ids.add(int(sid))
             except Exception:
                 pass
         for s in students:
             s["student_account_active"] = (s["id"] in active_stu_ids) or ((s["serial_number"] or "").upper() in active_stu_usernames)
             s["parent_account_linked"] = s["id"] in linked_parent_ids
+            s["student_notif_on"] = s["id"] in stu_notif_ids
+            s["parent_notif_on"] = s["id"] in parent_notif_ids
 
         self._render(
             "student_codes.html",
@@ -872,6 +972,8 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
             new_code=qs.get("new_code", ""),
             new_name=qs.get("new_name", ""),
             new_group=qs.get("new_group", ""),
+            new_phone=qs.get("new_phone", ""),
+            new_parent_phone=qs.get("new_parent_phone", ""),
         )
 
     def _post_student_code_generate(self, con, sess, user, fields):
@@ -888,6 +990,8 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
         if not g_row:
             self._flash(sess["token"], "danger", "المجموعة المختارة غير موجودة.")
             return self._redirect("/student-codes")
+        phone = self._get_field(fields, "phone")
+        parent_phone = self._get_field(fields, "parent_phone")
         serial = generate_group_student_code(con, gid)
         con.execute(
             """INSERT INTO students (serial_number, name, phone, parent_phone, group_id, branch_id, billing_type)
@@ -895,8 +999,8 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
             (
                 serial,
                 name,
-                self._get_field(fields, "phone"),
-                self._get_field(fields, "parent_phone"),
+                phone,
+                parent_phone,
                 gid,
                 g_row["branch_id"],
                 g_row["billing_type"] or "monthly",
@@ -904,7 +1008,14 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
         )
         log_security_event(con, user, "student_code_generated", f"إصدار كود تلقائي {serial} للطالب {name} في مجموعة {g_row['name']}", self._client_ip())
         con.commit()
-        q = urllib.parse.urlencode({"group_id": gid, "new_code": serial, "new_name": name, "new_group": g_row["name"]})
+        q = urllib.parse.urlencode({
+            "group_id": gid,
+            "new_code": serial,
+            "new_name": name,
+            "new_group": g_row["name"],
+            "new_phone": phone,
+            "new_parent_phone": parent_phone,
+        })
         return self._redirect(f"/student-codes?{q}")
 
     def _api_student_profile(self, con, student_id: int):
@@ -1728,6 +1839,19 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
             ON CONFLICT(lecture_id, student_id) DO UPDATE SET status=excluded.status, notes=excluded.notes, override_used=excluded.override_used""",
             (lecture_id, student_id, status, notes, override_used, user["username"]),
         )
+        lec_row = con.execute("SELECT title, group_id FROM lectures WHERE id=?", (lecture_id,)).fetchone()
+        stu_row = con.execute("SELECT name FROM students WHERE id=?", (student_id,)).fetchone()
+        status_ar = {"present": "حاضر ✓", "absent": "غائب ✗", "excused": "غياب بعذر", "compensatory": "حضور تعويضي"}.get(status, status)
+        if lec_row and stu_row:
+            create_notification(
+                con,
+                title=f"تحديث الحضور: {status_ar}",
+                body=f"الطالب/ة {stu_row['name']} — {lec_row['title']}",
+                kind="attendance",
+                student_id=student_id,
+                group_id=lec_row["group_id"],
+                target_role="all",
+            )
         con.commit()
         return self._send_json({"success": True, "status": status, "message": "تم تحديث حالة الحضور بنجاح", "reload": status == "compensatory"})
 
@@ -1772,6 +1896,7 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
     def _post_grades_bulk(self, con, sess, user, fields):
         exam_id = int(self._get_field(fields, "exam_id") or 0)
         if exam_id:
+            ex_row = con.execute("SELECT name, max_grade FROM exams WHERE id=?", (exam_id,)).fetchone()
             for k, vals in fields.items():
                 m = re.match(r"^grade_(\d+)$", k)
                 if not m:
@@ -1786,6 +1911,15 @@ class StudentSystemHandler(BaseHTTPRequestHandler):
                     ON CONFLICT(exam_id, student_id) DO UPDATE SET grade=excluded.grade, updated_at=CURRENT_TIMESTAMP""",
                     (exam_id, sid, val),
                 )
+                if ex_row:
+                    create_notification(
+                        con,
+                        title=f"تم رصد درجة: {ex_row['name']}",
+                        body=f"الدرجة المسجّلة: {val:g} / {ex_row['max_grade']:g}",
+                        kind="grades",
+                        student_id=sid,
+                        target_role="all",
+                    )
             con.commit()
             self._flash(sess["token"], "success", "تم حفظ درجات الطلاب بنجاح.")
         return self._redirect(f"/grades?exam_id={exam_id}")
